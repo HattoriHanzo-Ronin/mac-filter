@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { validationMessages } from "@/src/styles/components/style";
+import { VALIDATION_MESSAGES } from "@/src/styles/components/style";
 import type { ValidationMessagesProps } from "../types/ui";
 
 export default function ValidationMessages(props: ValidationMessagesProps) {
@@ -8,5 +8,5 @@ export default function ValidationMessages(props: ValidationMessagesProps) {
         return null;
     }
 
-    return <Text style={validationMessages.error}>{errors.join("\n")}</Text>;
+    return <Text style={VALIDATION_MESSAGES.error}>{errors.join("\n")}</Text>;
 }

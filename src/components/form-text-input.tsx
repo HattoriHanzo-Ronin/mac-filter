@@ -9,17 +9,19 @@ export default function FormTextInput<T extends FieldValues>(props: FormTextInpu
         <Controller
             control={control}
             name={name}
-            render={({ field: { onBlur, onChange, value } }) => (
-                <TextInput
-                    {...textInputProps}
-                    onBlur={onBlur}
-                    onChangeText={(text) => {
-                        onValueChange?.();
-                        onChange(transformValue ? transformValue(text) : text);
-                    }}
-                    value={value ?? ""}
-                />
-            )}
+            render={({ field: { onBlur, onChange, value } }) => {
+                return (
+                    <TextInput
+                        {...textInputProps}
+                        onBlur={onBlur}
+                        onChangeText={(text) => {
+                            onValueChange?.();
+                            onChange(transformValue ? transformValue(text) : text);
+                        }}
+                        value={value ?? ""}
+                    />
+                );
+            }}
         />
     );
 }

@@ -3,7 +3,7 @@ import type { AppContextValue } from "../types/app-context";
 import type { AuthUser } from "../types/auth";
 import type { Device } from "../types/devices";
 
-const AppContext = createContext<AppContextValue>({} as AppContextValue);
+const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export default function AppContextProvider(props: PropsWithChildren) {
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -34,4 +34,11 @@ export default function AppContextProvider(props: PropsWithChildren) {
     return <AppContext.Provider value={contextValue}>{props.children}</AppContext.Provider>;
 }
 
-export const useAppContext = (): AppContextValue => useContext(AppContext);
+export function useAppContext(): AppContextValue {
+    const context = useContext(AppContext);
+    if (!context) {
+        throw new Error("useAppContext requires its provider");
+    }
+
+    return context;
+}

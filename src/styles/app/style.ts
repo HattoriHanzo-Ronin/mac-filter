@@ -1,23 +1,16 @@
 import { StyleSheet } from "react-native";
-import { commons, darkTheme, lightTheme, type ThemeColors, type ThemeMode } from "@/src/styles/style";
+import { COMMONS, DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "@/src/styles/style";
 
-export const rootLayout = StyleSheet.create({
-    screen: commons.rootScreen
+const ROOT_LAYOUT = StyleSheet.create({
+    screen: COMMONS.rootScreen
 });
 
-function createRootLayoutStyles(theme: ThemeColors) {
-    return StyleSheet.create({
-        header: { backgroundColor: theme.header },
-        headerTint: { color: theme.text }
-    });
-}
-
-export const rootLayoutStyles = {
-    dark: createRootLayoutStyles(darkTheme),
-    light: createRootLayoutStyles(lightTheme)
+const ROOT_LAYOUT_STYLES = {
+    dark: createRootLayoutStyles(DARK_THEME),
+    light: createRootLayoutStyles(LIGHT_THEME)
 };
 
-export const login = StyleSheet.create({
+const LOGIN = StyleSheet.create({
     background: {
         flex: 1
     },
@@ -45,32 +38,17 @@ export const login = StyleSheet.create({
     }
 });
 
-function createLoginStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    return StyleSheet.create({
-        background: { backgroundColor: isDark ? "#050607" : "#f7f4ef" },
-        backgroundImage: { opacity: isDark ? 0.34 : 0.2 },
-        label: { color: isDark ? "#b9bdc2" : "#27205f" },
-        inputContainer: {
-            borderColor: isDark ? "#2d343a" : "#d7d2e5",
-            backgroundColor: isDark ? "rgba(25, 30, 34, 0.94)" : "rgba(250, 249, 255, 0.92)"
-        },
-        input: { color: isDark ? "#f5f7f8" : "#181433" },
-        button: { backgroundColor: theme.accent }
-    });
-}
-
-export const loginStyles = {
-    dark: createLoginStyles(darkTheme, "dark"),
-    light: createLoginStyles(lightTheme, "light")
+const LOGIN_STYLES = {
+    dark: createLoginStyles(DARK_THEME, "dark"),
+    light: createLoginStyles(LIGHT_THEME, "light")
 };
 
-export const loginPalette = {
+const LOGIN_PALETTE = {
     light: { icon: "#4f43bd", placeholder: "#746f8f" },
     dark: { icon: "#d2d6da", placeholder: "#8f969c" }
 };
 
-export const userMenu = StyleSheet.create({
+const USER_MENU = StyleSheet.create({
     dialogBackdrop: {
         flex: 1,
         justifyContent: "center",
@@ -165,42 +143,24 @@ export const userMenu = StyleSheet.create({
     logoutText: { fontSize: 16 }
 });
 
-function createUserMenuStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    const outlinedSurface = isDark ? { borderWidth: 1, borderColor: "#343b40" } : {};
-    return StyleSheet.create({
-        dialog: { backgroundColor: isDark ? "#171b1e" : theme.surface, ...outlinedSurface },
-        dialogLabel: { color: isDark ? theme.text : "#27205f" },
-        textInput: { color: theme.text, borderBottomColor: isDark ? "#697178" : "#8b85ad" },
-        passwordInput: { borderBottomColor: isDark ? "#697178" : "#8b85ad" },
-        passwordTextInput: { color: theme.text },
-        cancelButton: { backgroundColor: isDark ? "#343b40" : "#e8e6f0" },
-        cancelButtonText: { color: isDark ? theme.text : "#27205f" },
-        menu: { backgroundColor: isDark ? "#171b1e" : theme.surface, ...outlinedSurface },
-        option: { borderBottomColor: isDark ? "#343b40" : theme.border },
-        optionText: { color: isDark ? theme.text : "#27205f" },
-        logoutText: { color: isDark ? "#d98289" : "#a94f57" }
-    });
-}
-
-export const userMenuStyles = {
-    dark: createUserMenuStyles(darkTheme, "dark"),
-    light: createUserMenuStyles(lightTheme, "light")
+const USER_MENU_STYLES = {
+    dark: createUserMenuStyles(DARK_THEME, "dark"),
+    light: createUserMenuStyles(LIGHT_THEME, "light")
 };
 
-export const userMenuPalette = {
-    light: { headerText: "#27205f", headerIcon: "#4e43c2", dialogIcon: "#4e43c2" },
-    dark: { headerText: "#f1f3f4", headerIcon: "#d8dde0", dialogIcon: "#d8dde0" }
+const USER_MENU_PALETTE = {
+    light: { headerIcon: "#4e43c2", dialogIcon: "#4e43c2" },
+    dark: { headerIcon: "#d8dde0", dialogIcon: "#d8dde0" }
 };
 
-export const macFilter = StyleSheet.create({
-    screen: { ...commons.screen, flex: 1 },
+const MAC_FILTER = StyleSheet.create({
+    screen: { ...COMMONS.screen, flex: 1 },
     parent: { flex: 1, paddingHorizontal: 18, paddingTop: "10%", gap: 14 },
     segmentedControl: { flexDirection: "row", minHeight: 48, marginBottom: "10%", overflow: "hidden", borderWidth: 1, borderRadius: 9 },
     segment: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 },
     segmentText: { fontSize: 16, fontWeight: "500" },
     controlSpacing: { marginBottom: "6%" },
-    scroll: commons.scroll,
+    scroll: COMMONS.scroll,
     list: { gap: 16 },
     listContent: { paddingVertical: 8, paddingBottom: 24 },
     listActions: { marginTop: "20%" },
@@ -214,6 +174,73 @@ export const macFilter = StyleSheet.create({
     radioInner: { width: 9, height: 9, borderRadius: 5 },
     dangerButton: { backgroundColor: "#a65f65" }
 });
+
+const MAC_FILTER_STYLES = {
+    dark: createMacFilterStyles(DARK_THEME, "dark"),
+    light: createMacFilterStyles(LIGHT_THEME, "light")
+};
+
+const MAC_FILTER_DYNAMIC = {
+    safeArea: (paddingBottom: number) => ({ paddingBottom })
+};
+
+const ACCESS_ROUTER = StyleSheet.create({
+    screen: { ...COMMONS.screen, flex: 1, paddingHorizontal: 16, paddingTop: "10%", gap: 12 },
+    webViewContainer: { flex: 1, overflow: "hidden", borderWidth: 1, borderRadius: 8 },
+    actions: { flexDirection: "row", alignSelf: "center", gap: 18 },
+    action: { padding: 10 }
+});
+
+const ACCESS_ROUTER_STYLES = {
+    dark: createAccessRouterStyles(DARK_THEME, "dark"),
+    light: createAccessRouterStyles(LIGHT_THEME, "light")
+};
+
+const ACCESS_ROUTER_PALETTE = {
+    light: { icon: "#4e43c2" },
+    dark: { icon: "#d8dde0" }
+};
+
+function createRootLayoutStyles(theme: ThemeColors) {
+    return StyleSheet.create({
+        header: { backgroundColor: theme.header },
+        headerTint: { color: theme.text }
+    });
+}
+
+function createLoginStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    return StyleSheet.create({
+        background: { backgroundColor: isDark ? "#050607" : "#f7f4ef" },
+        backgroundImage: { opacity: isDark ? 0.34 : 0.2 },
+        label: { color: isDark ? "#b9bdc2" : "#27205f" },
+        inputContainer: {
+            borderColor: isDark ? "#2d343a" : "#d7d2e5",
+            backgroundColor: isDark ? "rgba(25, 30, 34, 0.94)" : "rgba(250, 249, 255, 0.92)"
+        },
+        input: { color: isDark ? "#f5f7f8" : "#181433" },
+        button: { backgroundColor: theme.accent }
+    });
+}
+
+function createUserMenuStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    const outlinedSurface = isDark ? { borderWidth: 1, borderColor: "#343b40" } : {};
+    return StyleSheet.create({
+        dialog: { backgroundColor: isDark ? "#171b1e" : theme.surface, ...outlinedSurface },
+        dialogLabel: { color: isDark ? theme.text : "#27205f" },
+        username: { color: isDark ? theme.text : "#27205f" },
+        textInput: { color: theme.text, borderBottomColor: isDark ? "#697178" : "#8b85ad" },
+        passwordInput: { borderBottomColor: isDark ? "#697178" : "#8b85ad" },
+        passwordTextInput: { color: theme.text },
+        cancelButton: { backgroundColor: isDark ? "#343b40" : "#e8e6f0" },
+        cancelButtonText: { color: isDark ? theme.text : "#27205f" },
+        menu: { backgroundColor: isDark ? "#171b1e" : theme.surface, ...outlinedSurface },
+        option: { borderBottomColor: isDark ? "#343b40" : theme.border },
+        optionText: { color: isDark ? theme.text : "#27205f" },
+        logoutText: { color: isDark ? "#d98289" : "#a94f57" }
+    });
+}
 
 function createMacFilterStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
@@ -231,22 +258,6 @@ function createMacFilterStyles(theme: ThemeColors, mode: ThemeMode) {
     });
 }
 
-export const macFilterStyles = {
-    dark: createMacFilterStyles(darkTheme, "dark"),
-    light: createMacFilterStyles(lightTheme, "light")
-};
-
-export const macFilterDynamic = {
-    safeArea: (paddingBottom: number) => ({ paddingBottom })
-};
-
-export const accessRouter = StyleSheet.create({
-    screen: { ...commons.screen, flex: 1, paddingHorizontal: 16, paddingTop: "10%", gap: 12 },
-    webViewContainer: { flex: 1, overflow: "hidden", borderWidth: 1, borderRadius: 8 },
-    actions: { flexDirection: "row", alignSelf: "center", gap: 18 },
-    action: { padding: 10 }
-});
-
 function createAccessRouterStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
@@ -255,12 +266,19 @@ function createAccessRouterStyles(theme: ThemeColors, mode: ThemeMode) {
     });
 }
 
-export const accessRouterStyles = {
-    dark: createAccessRouterStyles(darkTheme, "dark"),
-    light: createAccessRouterStyles(lightTheme, "light")
-};
-
-export const accessRouterPalette = {
-    light: { icon: "#4e43c2" },
-    dark: { icon: "#d8dde0" }
+export {
+    ROOT_LAYOUT,
+    ROOT_LAYOUT_STYLES,
+    LOGIN,
+    LOGIN_STYLES,
+    LOGIN_PALETTE,
+    USER_MENU,
+    USER_MENU_STYLES,
+    USER_MENU_PALETTE,
+    MAC_FILTER,
+    MAC_FILTER_STYLES,
+    MAC_FILTER_DYNAMIC,
+    ACCESS_ROUTER,
+    ACCESS_ROUTER_STYLES,
+    ACCESS_ROUTER_PALETTE
 };

@@ -39,7 +39,7 @@ export default class UiUtils {
      * Returns a device display name
      *
      * @param name Device name
-     * @param type Device type
+     * @param model Device model
      * @returns Device display name
      */
     static getDeviceDisplayName(name: string, model: string): string {
@@ -66,7 +66,12 @@ export default class UiUtils {
         return UiUtils.DEVICE_LABELS[key];
     }
 
-    /** Returns the translated display label for a device type. */
+    /**
+     * Returns the translated label for a device type
+     *
+     * @param type Device type
+     * @returns Device type label
+     */
     static getDeviceTypeLabel(type: Device["type"]): string {
         return UiUtils.DEVICE_TYPE_LABELS[type];
     }
@@ -79,12 +84,11 @@ export default class UiUtils {
      * @returns Wi-Fi QR payload
      */
     static getWifiQrPayload(ssid: string, password: string): string {
-        const escapeValue = (value: string): string => value.replace(/[\\;,:"]/g, "\\$&");
         if (password === "") {
-            return `WIFI:T:nopass;S:${escapeValue(ssid)};;`;
+            return `WIFI:T:nopass;S:${UiUtils.escapeWifiQrValue(ssid)};;`;
         }
 
-        return `WIFI:T:WPA;S:${escapeValue(ssid)};P:${escapeValue(password)};;`;
+        return `WIFI:T:WPA;S:${UiUtils.escapeWifiQrValue(ssid)};P:${UiUtils.escapeWifiQrValue(password)};;`;
     }
 
     /**
@@ -104,14 +108,14 @@ export default class UiUtils {
      * @returns Validation messages keyed by form field
      */
     static mapValidationErrors<T extends object>(details: ApiValidationErrorDetail[]): ValidationErrors<T> {
-        const validationErrors: ValidationErrors<T> = {};
+        const validationErrors = new Map<string, string[]>();
         for (const { field, message } of details) {
             if (field) {
-                const key = field as keyof T;
-                validationErrors[key] = [...(validationErrors[key] ?? []), `- ${message}`];
+                validationErrors.set(field, [...(validationErrors.get(field) ?? []), `- ${message}`]);
             }
         }
-        return validationErrors;
+
+        return Object.fromEntries(validationErrors) as ValidationErrors<T>;
     }
 
     /** Clears the validation errors for a form field in state. */
@@ -145,28 +149,33 @@ export default class UiUtils {
      * @returns Device display properties
      */
     static mapDeviceProperties(device: Device): DeviceDisplayProperty[] {
+        const { name, type, model, connections, ip, ssid, wifi_pass } = device;
         const properties: DeviceDisplayProperty[] = [
-            { key: "name", label: UiUtils.getDeviceLabel("name"), value: device.name },
-            { key: "type", label: UiUtils.getDeviceLabel("type"), value: UiUtils.DEVICE_TYPE_LABELS[device.type] }
+            { key: "name", label: UiUtils.getDeviceLabel("name"), value: name },
+            { key: "type", label: UiUtils.getDeviceLabel("type"), value: UiUtils.getDeviceTypeLabel(type) }
         ];
-        UiUtils.addDeviceProperty(properties, "model", UiUtils.getDeviceLabel("model"), device.model);
-        if (device.connections.length > 0) {
+        UiUtils.addDeviceProperty(properties, "model", UiUtils.getDeviceLabel("model"), model);
+        if (connections.length > 0) {
             properties.push({
                 key: "connection_type",
                 label: UiUtils.getDeviceLabel("connection_type"),
-                value: device.connections.map((connection) => UiUtils.firstToUpper(connection.ctype))
+                value: connections.map(({ ctype }) => UiUtils.firstToUpper(ctype))
             });
             properties.push({
                 key: "mac",
                 label: UiUtils.getDeviceLabel("mac"),
-                value: device.connections.map((connection) => connection.mac)
+                value: connections.map(({ mac }) => mac)
             });
         }
 
-        UiUtils.addDeviceProperty(properties, "ip", UiUtils.getDeviceLabel("ip"), device.ip);
-        UiUtils.addDeviceProperty(properties, "ssid", UiUtils.getDeviceLabel("ssid"), device.ssid);
-        UiUtils.addDeviceProperty(properties, "wifi_pass", UiUtils.getDeviceLabel("wifi_pass"), device.wifi_pass);
+        UiUtils.addDeviceProperty(properties, "ip", UiUtils.getDeviceLabel("ip"), ip);
+        UiUtils.addDeviceProperty(properties, "ssid", UiUtils.getDeviceLabel("ssid"), ssid);
+        UiUtils.addDeviceProperty(properties, "wifi_pass", UiUtils.getDeviceLabel("wifi_pass"), wifi_pass);
         return properties;
+    }
+
+    private static escapeWifiQrValue(value: string): string {
+        return value.replace(/[\\;,:"]/g, "\\$&");
     }
 
     private static addDeviceProperty(

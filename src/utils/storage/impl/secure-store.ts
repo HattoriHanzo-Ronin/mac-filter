@@ -1,19 +1,19 @@
 import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
-import { Storage } from "../storage";
+import type KeyValueStorage from "../storage";
 
 /**
- * Secure storage utilities
+ * Secure storage adapter
  *
  * @author HattoriHanzo-Ronin
  */
-export default class SecureStoreUtils implements Storage {
+export default class SecureStore implements KeyValueStorage {
     /**
      * Stores a value securely
      *
      * @param key Storage key
      * @param payload Value to store
      */
-    async set<T>(key: string, payload: T): Promise<void> {
+    async set<T>(key: string, payload: T) {
         await setItemAsync(key, JSON.stringify(payload));
     }
 
@@ -23,10 +23,11 @@ export default class SecureStoreUtils implements Storage {
      * @param key Storage key
      * @returns Stored value or null
      */
-    async get<T>(key: string): Promise<T | null> {
+    async get<T>(key: string) {
         const result = await getItemAsync(key);
         if (result) {
-            return JSON.parse(result);
+            const value: T = JSON.parse(result);
+            return value;
         }
 
         return null;
@@ -37,7 +38,7 @@ export default class SecureStoreUtils implements Storage {
      *
      * @param key Storage key
      */
-    async delete(key: string): Promise<void> {
+    async delete(key: string) {
         await deleteItemAsync(key);
     }
 }

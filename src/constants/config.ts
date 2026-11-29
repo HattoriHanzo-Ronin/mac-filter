@@ -1,7 +1,7 @@
-const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
-if (!apiUrl) {
+if (!API_URL) {
     throw new Error("EXPO_PUBLIC_API_URL es obligatoria");
 }
 
-export const API_URL: string = apiUrl;
+export default API_URL;

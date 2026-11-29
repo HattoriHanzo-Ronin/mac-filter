@@ -1,21 +1,6 @@
 import { StyleSheet } from "react-native";
 
-export type ThemeMode = "dark" | "light";
-
-export interface ThemeColors {
-    background: string;
-    header: string;
-    surface: string;
-    surfaceMuted: string;
-    border: string;
-    text: string;
-    textMuted: string;
-    accent: string;
-    accentMuted: string;
-    danger: string;
-}
-
-export const lightTheme: ThemeColors = {
+const LIGHT_THEME: ThemeColors = {
     background: "#fbf9ff",
     header: "#fbf9ff",
     surface: "#ffffff",
@@ -28,7 +13,7 @@ export const lightTheme: ThemeColors = {
     danger: "#a65f65"
 };
 
-export const darkTheme: ThemeColors = {
+const DARK_THEME: ThemeColors = {
     background: "#07090a",
     header: "#0d1012",
     surface: "#15191c",
@@ -41,7 +26,7 @@ export const darkTheme: ThemeColors = {
     danger: "#c47a7e"
 };
 
-export const commons = StyleSheet.create({
+const COMMONS = StyleSheet.create({
     screen: { flex: 1 },
     rootScreen: { flex: 1, backgroundColor: "white" },
     list: { padding: "10%" },
@@ -60,3 +45,20 @@ export const commons = StyleSheet.create({
     label: { fontSize: 16, fontWeight: "600" },
     error: { color: "red" }
 });
+
+export type ThemeMode = "dark" | "light";
+
+export interface ThemeColors {
+    background: string;
+    header: string;
+    surface: string;
+    surfaceMuted: string;
+    border: string;
+    text: string;
+    textMuted: string;
+    accent: string;
+    accentMuted: string;
+    danger: string;
+}
+
+export { LIGHT_THEME, DARK_THEME, COMMONS };

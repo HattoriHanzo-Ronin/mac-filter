@@ -1,23 +1,13 @@
 import { StyleSheet } from "react-native";
-import { commons, darkTheme, lightTheme, type ThemeColors, type ThemeMode } from "@/src/styles/style";
+import { COMMONS, DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "@/src/styles/style";
 
-function createTabLayoutStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    return StyleSheet.create({
-        bar: { backgroundColor: theme.header, elevation: 0, shadowOpacity: 0, borderBottomColor: isDark ? "#293036" : "#e3deef", borderBottomWidth: StyleSheet.hairlineWidth },
-        activeLabel: { color: isDark ? "#65b79f" : theme.accent },
-        inactiveLabel: { color: isDark ? "#858d92" : "#9b94d6" },
-        indicator: { backgroundColor: isDark ? "#65b79f" : theme.accent, height: 2 }
-    });
-}
-
-export const tabLayoutStyles = {
-    dark: createTabLayoutStyles(darkTheme, "dark"),
-    light: createTabLayoutStyles(lightTheme, "light")
+const TAB_LAYOUT_STYLES = {
+    dark: createTabLayoutStyles(DARK_THEME, "dark"),
+    light: createTabLayoutStyles(LIGHT_THEME, "light")
 };
 
-export const index = StyleSheet.create({
-    screen: commons.screen,
+const DEVICE_LIST = StyleSheet.create({
+    screen: COMMONS.screen,
     parent: { flex: 1, paddingHorizontal: 18, paddingTop: "10%", paddingBottom: 18, gap: 14 },
     controlSpacing: { marginBottom: "6%" },
     listActions: { marginTop: "20%", paddingBottom: "8%" },
@@ -29,7 +19,7 @@ export const index = StyleSheet.create({
     connectionValue: { fontSize: 17, lineHeight: 24 },
     radioOuter: { width: 18, height: 18, borderWidth: 1.5, borderRadius: 9, justifyContent: "center", alignItems: "center" },
     radioInner: { width: 9, height: 9, borderRadius: 5 },
-    scroll: commons.scroll,
+    scroll: COMMONS.scroll,
     list: { gap: 16 },
     listContent: { paddingVertical: 8, paddingBottom: 24 },
     parentDevProp: { gap: 6 },
@@ -45,7 +35,34 @@ export const index = StyleSheet.create({
     qrAction: { flex: 1 }
 });
 
-function createIndexStyles(theme: ThemeColors, mode: ThemeMode) {
+const DEVICE_LIST_STYLES = {
+    dark: createDeviceListStyles(DARK_THEME, "dark"),
+    light: createDeviceListStyles(LIGHT_THEME, "light")
+};
+
+const EDIT = StyleSheet.create({
+    screen: COMMONS.screen,
+    parent: COMMONS.addEditParent,
+    titleForm: COMMONS.titleForm
+});
+
+const ADD = StyleSheet.create({
+    screen: COMMONS.screen,
+    parent: COMMONS.addEditParent,
+    titleForm: COMMONS.titleForm
+});
+
+function createTabLayoutStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    return StyleSheet.create({
+        bar: { backgroundColor: theme.header, elevation: 0, shadowOpacity: 0, borderBottomColor: isDark ? "#293036" : "#e3deef", borderBottomWidth: StyleSheet.hairlineWidth },
+        activeLabel: { color: isDark ? "#65b79f" : theme.accent },
+        inactiveLabel: { color: isDark ? "#858d92" : "#9b94d6" },
+        indicator: { backgroundColor: isDark ? "#65b79f" : theme.accent, height: 2 }
+    });
+}
+
+function createDeviceListStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
         screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
@@ -61,19 +78,4 @@ function createIndexStyles(theme: ThemeColors, mode: ThemeMode) {
     });
 }
 
-export const indexStyles = {
-    dark: createIndexStyles(darkTheme, "dark"),
-    light: createIndexStyles(lightTheme, "light")
-};
-
-export const edit = StyleSheet.create({
-    screen: commons.screen,
-    parent: commons.addEditParent,
-    titleForm: commons.titleForm
-});
-
-export const add = StyleSheet.create({
-    screen: commons.screen,
-    parent: commons.addEditParent,
-    titleForm: commons.titleForm
-});
+export { TAB_LAYOUT_STYLES, DEVICE_LIST, DEVICE_LIST_STYLES, EDIT, ADD };

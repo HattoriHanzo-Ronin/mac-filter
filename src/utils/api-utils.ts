@@ -1,8 +1,9 @@
 import type { LoginRequest, LoginResponse, LogoutRequest, RefreshTokenRequest, RefreshTokenResponse } from "../types/auth";
-import axios, { isAxiosError } from "axios";
+import axios, { AxiosError, isAxiosError } from "axios";
 import type { ApiError } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
-import {
+import type { ApiClientDependencies } from "../types/operation-context";
+import type {
     CreateDeviceRequest,
     CreateDeviceResponse,
     DeleteDeviceResponse,
@@ -12,7 +13,7 @@ import {
     UpdateDeviceRequest,
     UpdateDeviceResponse
 } from "../types/devices";
-import {
+import type {
     CreateWhitelistRequest,
     CreateWhitelistResponse,
     DeleteWhitelistRequest,
@@ -20,8 +21,7 @@ import {
 } from "../types/whitelist";
 import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../types/users";
 import type { RouterCpanelNavigationAction, RouterCpanelSession, RouterCpanelTheme } from "../types/router-cpanel";
-import type { Storage } from "./storage/storage";
-import { STORAGE_KEYS } from "../constants/storage";
+import STORAGE_KEYS from "../constants/storage";
 import type { SocketNotification, SocketSession } from "../types/socket-session";
 
 /**
@@ -29,11 +29,10 @@ import type { SocketNotification, SocketSession } from "../types/socket-session"
  *
  * @author HattoriHanzo-Ronin
  */
-export default class ApiUtils {
+export default class ApiClient {
     private devicesVersion = "0";
     private whitelistVersion = "0";
-    private apiUrl: string;
-    private storage: Storage;
+    private readonly dependencies: ApiClientDependencies;
     private socket: WebSocket | null = null;
     private socketSession: SocketSession | null = null;
     private socketConnection: Promise<void> | null = null;
@@ -42,9 +41,12 @@ export default class ApiUtils {
     private socketSessionRequest: Promise<ApiResponse<void>> | null = null;
     private isSocketSessionSuspended = true;
 
-    constructor(apiUrl: string, storage: Storage) {
-        this.apiUrl = apiUrl.replace(/\/+$/, "");
-        this.storage = storage;
+    constructor(
+        apiUrl: ApiClientDependencies["apiUrl"],
+        storage: ApiClientDependencies["storage"],
+        httpClient: ApiClientDependencies["httpClient"] = axios
+    ) {
+        this.dependencies = { apiUrl: apiUrl.replace(/\/+$/, ""), storage, httpClient };
     }
 
     /** Creates or renews the socket session */
@@ -67,16 +69,17 @@ export default class ApiUtils {
 
     /** Closes the current socket session */
     async closeSocketSession(): Promise<void> {
-        const session = this.socketSession;
+        const { socketSession } = this;
         this.suspendSocketSession();
         this.socketSession = null;
         this.clearVersions();
-        if (!session) {
+        if (!socketSession) {
             return;
         }
 
+        const { id } = socketSession;
         await this.executeRequest(async () => {
-            await axios.delete(this.buildUrl(`socket-sessions/${session.id}`));
+            await this.dependencies.httpClient.delete(this.buildUrl(`socket-sessions/${id}`));
         });
     }
 
@@ -107,7 +110,7 @@ export default class ApiUtils {
      */
     async login(request: LoginRequest): Promise<ApiResponse<LoginResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<LoginResponse>(this.buildUrl("auth"), request);
+            const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request);
             return data;
         });
     }
@@ -120,7 +123,7 @@ export default class ApiUtils {
      */
     async refreshToken(request: RefreshTokenRequest): Promise<ApiResponse<RefreshTokenResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<LoginResponse>(this.buildUrl("auth/refresh"), request);
+            const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request);
             return data;
         });
     }
@@ -129,11 +132,10 @@ export default class ApiUtils {
      * Closes the current session
      *
      * @param request Logout token
-     * @returns Logout response
      */
     async logout(request: LogoutRequest): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await axios.delete<void>(this.buildUrl("auth"), { data: request });
+            await this.dependencies.httpClient.delete<void>(this.buildUrl("auth"), { data: request });
         });
     }
 
@@ -145,7 +147,7 @@ export default class ApiUtils {
      */
     async updateUsername(request: UpdateUsernameRequest): Promise<ApiResponse<UpdateUsernameResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.put<UpdateUsernameResponse>(this.buildUrl("users"), request);
+            const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), request);
             return data;
         });
     }
@@ -154,11 +156,10 @@ export default class ApiUtils {
      * Updates the current password
      *
      * @param request Password data
-     * @returns Update response
      */
     async updatePassword(request: UpdatePasswordRequest): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await axios.patch<void>(this.buildUrl("users/password"), request);
+            await this.dependencies.httpClient.patch<void>(this.buildUrl("users/password"), request);
         });
     }
 
@@ -169,7 +170,7 @@ export default class ApiUtils {
      */
     async getDevices(): Promise<ApiResponse<GetDevicesResponse>> {
         return this.executeRequest(async () => {
-            const { data, headers } = await axios.get<GetDevicesResponse>(this.buildUrl("devices"));
+            const { data, headers } = await this.dependencies.httpClient.get<GetDevicesResponse>(this.buildUrl("devices"));
             this.devicesVersion = String(headers["data-version"]);
             return data;
         });
@@ -183,7 +184,7 @@ export default class ApiUtils {
      */
     async getAllowedDevices(id: string): Promise<ApiResponse<GetAllowedDevicesResponse>> {
         return this.executeRequest(async () => {
-            const { data, headers } = await axios.get<GetAllowedDevicesResponse>(this.buildUrl(`devices/allowed/${id}`));
+            const { data, headers } = await this.dependencies.httpClient.get<GetAllowedDevicesResponse>(this.buildUrl(`devices/allowed/${id}`));
             this.devicesVersion = String(headers["devices-version"]);
             this.whitelistVersion = String(headers["whitelist-version"]);
             return data;
@@ -198,7 +199,7 @@ export default class ApiUtils {
      */
     async getNotAllowedDevices(id: string): Promise<ApiResponse<GetNotAllowedDevicesResponse>> {
         return this.executeRequest(async () => {
-            const { data, headers } = await axios.get<GetNotAllowedDevicesResponse>(this.buildUrl(`devices/notallowed/${id}`));
+            const { data, headers } = await this.dependencies.httpClient.get<GetNotAllowedDevicesResponse>(this.buildUrl(`devices/notallowed/${id}`));
             this.devicesVersion = String(headers["devices-version"]);
             this.whitelistVersion = String(headers["whitelist-version"]);
             return data;
@@ -213,7 +214,7 @@ export default class ApiUtils {
      */
     async createDevice(request: CreateDeviceRequest): Promise<ApiResponse<CreateDeviceResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<CreateDeviceResponse>(this.buildUrl("devices"), request);
+            const { data } = await this.dependencies.httpClient.post<CreateDeviceResponse>(this.buildUrl("devices"), request);
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -227,7 +228,7 @@ export default class ApiUtils {
      */
     async updateDevice(request: UpdateDeviceRequest): Promise<ApiResponse<UpdateDeviceResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.put<UpdateDeviceResponse>(this.buildUrl("devices"), request);
+            const { data } = await this.dependencies.httpClient.put<UpdateDeviceResponse>(this.buildUrl("devices"), request);
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -241,7 +242,7 @@ export default class ApiUtils {
      */
     async deleteDevice(id: string): Promise<ApiResponse<DeleteDeviceResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.delete<DeleteDeviceResponse>(this.buildUrl(`devices/${id}`));
+            const { data } = await this.dependencies.httpClient.delete<DeleteDeviceResponse>(this.buildUrl(`devices/${id}`));
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -256,7 +257,7 @@ export default class ApiUtils {
      */
     async createRouterCpanelSession(routerId: string, theme: RouterCpanelTheme): Promise<ApiResponse<RouterCpanelSession>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<RouterCpanelSession>(this.buildUrl(`devices/${routerId}/cpanel`), {
+            const { data } = await this.dependencies.httpClient.post<RouterCpanelSession>(this.buildUrl(`devices/${routerId}/cpanel`), {
                 clientType: "mobile",
                 language: "es-ES",
                 theme
@@ -276,7 +277,7 @@ export default class ApiUtils {
         action: RouterCpanelNavigationAction
     ): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await axios.post<void>(this.buildUrl(`devices/cpanel/${sessionId}/navigation`), { action });
+            await this.dependencies.httpClient.post<void>(this.buildUrl(`devices/cpanel/${sessionId}/navigation`), { action });
         });
     }
 
@@ -287,7 +288,7 @@ export default class ApiUtils {
      */
     async closeRouterCpanelSession(sessionId: string): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await axios.delete<void>(this.buildUrl(`devices/cpanel/${sessionId}`));
+            await this.dependencies.httpClient.delete<void>(this.buildUrl(`devices/cpanel/${sessionId}`));
         });
     }
 
@@ -300,7 +301,7 @@ export default class ApiUtils {
     async createWhitelist(request: CreateWhitelistRequest): Promise<ApiResponse<CreateWhitelistResponse>> {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
-            const response = await axios.post<CreateWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), data);
+            const response = await this.dependencies.httpClient.post<CreateWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), data);
             this.whitelistVersion = String(BigInt(this.whitelistVersion) + 1n);
             return response.data;
         });
@@ -315,7 +316,7 @@ export default class ApiUtils {
     async deleteWhitelist(request: DeleteWhitelistRequest): Promise<ApiResponse<DeleteWhitelistResponse>> {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
-            const response = await axios.delete<DeleteWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), {
+            const response = await this.dependencies.httpClient.delete<DeleteWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), {
                 data
             });
             this.whitelistVersion = String(BigInt(this.whitelistVersion) + 1n);
@@ -332,7 +333,7 @@ export default class ApiUtils {
     }
 
     private buildUrl(entity: string): string {
-        return `${this.apiUrl}/${entity}`;
+        return `${this.dependencies.apiUrl}/${entity}`;
     }
 
     /**
@@ -345,21 +346,37 @@ export default class ApiUtils {
         try {
             return { success: true, data: await callback() };
         } catch (err) {
-            let error: ApiError = { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" };
-            if (isAxiosError<ApiError>(err) && err.response) {
-                error = err.response.data;
+            if (err instanceof AxiosError || isAxiosError<ApiError>(err)) {
+                const { response, code, config } = err;
+                if (response) {
+                    const { data, status } = response;
+                    if (status >= 500) {
+                        console.error("API request failed", { method: config?.method, status });
+                    }
+
+                    return { success: false, error: data };
+                }
+
+                if (code !== "ERR_CANCELED") {
+                    console.warn("API transport failed", { method: config?.method, code });
+                }
+            } else {
+                console.error("API operation failed", { errorType: err instanceof Error ? err.name : typeof err });
             }
 
-            return { success: false, error };
+            return { success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } };
         }
     }
 
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
         this.isSocketSessionSuspended = false;
-        const session = this.socketSession
-            ? await this.executeRequest(async () => (await axios.post<SocketSession>(this.buildUrl(`socket-sessions/${this.socketSession!.id}/refresh`))).data)
-            : await this.executeRequest(async () => (await axios.post<SocketSession>(this.buildUrl("socket-sessions"))).data);
-        if (!session.success && this.socketSession && session.error.code === "SOCKET_SESSION_NOT_FOUND") {
+        const { socketSession } = this;
+        const endpoint = socketSession ? `socket-sessions/${socketSession.id}/refresh` : "socket-sessions";
+        const session = await this.executeRequest(async () => {
+            const { data } = await this.dependencies.httpClient.post<SocketSession>(this.buildUrl(endpoint));
+            return data;
+        });
+        if (!session.success && socketSession && session.error.code === "SOCKET_SESSION_NOT_FOUND") {
             this.socketSession = null;
             this.closeSocket();
             return this.executeSocketSessionRefresh();
@@ -370,12 +387,17 @@ export default class ApiUtils {
         }
 
         this.socketSession = session.data;
-        void this.openSocket().catch(() => undefined);
+        void this.openSocket().catch((error: unknown) => {
+            if (error && !this.isSocketSessionSuspended && this.socketSession) {
+                console.warn("WebSocket connection failed");
+            }
+        });
         return { success: true, data: undefined };
     }
 
     private async openSocket(): Promise<void> {
-        if (!this.socketSession) {
+        const { socketSession } = this;
+        if (!socketSession) {
             throw new Error("Socket session not found");
         }
 
@@ -388,12 +410,16 @@ export default class ApiUtils {
             return;
         }
 
-        const accessToken = await this.storage.get<string>(STORAGE_KEYS.ACCESS_TOKEN);
+        const accessToken = await this.dependencies.storage.get<string>(STORAGE_KEYS.ACCESS_TOKEN);
         if (!accessToken) {
             throw new Error("Access token not found");
         }
 
-        const socket = new WebSocket(this.buildSocketUrl(this.socketSession.id));
+        if (this.socketSession !== socketSession || this.isSocketSessionSuspended) {
+            return;
+        }
+
+        const socket = new WebSocket(this.buildSocketUrl(socketSession.id));
         let opened = false;
         this.socket = socket;
         this.socketConnection = new Promise((resolve, reject) => {
@@ -406,13 +432,15 @@ export default class ApiUtils {
             socket.onmessage = ({ data }) => this.handleSocketMessage(data);
             socket.onerror = () => {
                 this.socketConnection = null;
-                reject();
+                reject(new Error("WebSocket connection error"));
             };
             socket.onclose = () => {
                 this.socketConnection = null;
                 if (!opened) {
                     if (this.socket === socket) {
                         this.socket = null;
+                        reject(new Error("WebSocket closed before opening"));
+                        return;
                     }
 
                     reject();
@@ -434,26 +462,33 @@ export default class ApiUtils {
 
     private handleSocketMessage(data: string): void {
         try {
-            const response = JSON.parse(data) as SocketNotification | ApiError;
+            const response: unknown = JSON.parse(data);
+            if (typeof response !== "object" || response === null) {
+                return;
+            }
+
             if ("code" in response) {
                 this.socketSession = null;
                 this.closeSocket();
                 return;
             }
 
-            if (
-                (response.entity !== "devices" && response.entity !== "whitelist") ||
-                typeof response.version !== "string"
-            ) {
+            if (!("entity" in response) || !("version" in response)) {
                 return;
             }
 
-            const currentVersion = response.entity === "devices" ? this.devicesVersion : this.whitelistVersion;
-            if (response.version === currentVersion) {
+            const { entity, version } = response;
+            if ((entity !== "devices" && entity !== "whitelist") || typeof version !== "string") {
                 return;
             }
 
-            this.socketChangeListeners.forEach((listener) => listener(response));
+            const currentVersion = entity === "devices" ? this.devicesVersion : this.whitelistVersion;
+            if (version === currentVersion) {
+                return;
+            }
+
+            const notification: SocketNotification = { ...response, entity, version };
+            this.socketChangeListeners.forEach((listener) => listener(notification));
         } catch {
             return;
         }
@@ -467,7 +502,7 @@ export default class ApiUtils {
     }
 
     private buildSocketUrl(id: string): string {
-        const url = new URL(this.apiUrl);
+        const url = new URL(this.dependencies.apiUrl);
         const protocol = url.protocol === "https:" ? "wss:" : "ws:";
         return `${protocol}//${url.host}/events/${encodeURIComponent(id)}`;
     }

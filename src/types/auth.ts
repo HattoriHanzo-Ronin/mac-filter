@@ -1,3 +1,5 @@
+import type { ApiError } from "./api-error";
+
 type UserRole = "ADMIN" | "FTP" | "NET";
 
 export interface LoginRequest {
@@ -24,3 +26,6 @@ interface AuthResponse extends RefreshTokenRequest {
 export type LogoutRequest = RefreshTokenRequest;
 export type LoginResponse = AuthResponse;
 export type RefreshTokenResponse = AuthResponse;
+
+/** Session restoration result with an error when refresh was attempted */
+export type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };

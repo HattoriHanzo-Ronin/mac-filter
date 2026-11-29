@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import axios, { InternalAxiosRequestConfig } from "axios";
 import { ApiValidationErrorDetail } from "../../src/types/api-error";
 import { AuthUser, LoginRequest, LoginResponse, RefreshTokenRequest } from "../../src/types/auth";
@@ -27,8 +28,11 @@ describe("AuthUtils", () => {
     let authUtils: AuthUtils;
     let secureStoreUtils: SecureStoreUtils;
 
+    const initialAppState = AppState.currentState;
+
     beforeEach(() => {
         jest.clearAllMocks();
+        AppState.currentState = "active";
         secureStoreUtils = new SecureStoreUtils();
         authUtils = new AuthUtils(setIsAuthenticated, setUser, ApiUtils, secureStoreUtils);
         jest.spyOn(axios.interceptors.request, "use").mockReturnValue(1);
@@ -39,6 +43,7 @@ describe("AuthUtils", () => {
     });
 
     afterEach(() => {
+        AppState.currentState = initialAppState;
         jest.restoreAllMocks();
     });
 
@@ -98,6 +103,7 @@ describe("AuthUtils", () => {
         expect(secureStoreUtils.delete).toHaveBeenCalledWith("refreshToken");
         expect(setUser).toHaveBeenCalledWith(null);
         expect(setIsAuthenticated).toHaveBeenCalledWith(false);
+        expect(UiUtils.showMessage).not.toHaveBeenCalled();
     });
 
     it("keeps the refresh token after a network error", async () => {
@@ -110,6 +116,20 @@ describe("AuthUtils", () => {
         expect(secureStoreUtils.delete).not.toHaveBeenCalled();
         expect(setUser).not.toHaveBeenCalled();
         expect(setIsAuthenticated).not.toHaveBeenCalled();
+    });
+
+    it("shares a refresh and recognizes requests sent with the previous session revision", async () => {
+        jest.spyOn(secureStoreUtils, "get").mockResolvedValue(STORED_REFRESH_TOKEN);
+        const refresh = jest.spyOn(ApiUtils, "refreshToken").mockResolvedValue({ success: true, data: LOGIN_RESPONSE });
+        const { revision } = authUtils;
+
+        await expect(Promise.all([
+            authUtils.restoreSessionResult(revision),
+            authUtils.restoreSessionResult(revision)
+        ])).resolves.toEqual([{ success: true }, { success: true }]);
+        await expect(authUtils.restoreSessionResult(revision)).resolves.toEqual({ success: true });
+
+        expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it("does not restore a session invalidated by logout", async () => {

@@ -1,14 +1,18 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import Login from "../../src/app/index";
 
-const mockLogin = jest.fn();
+const mockLoginResult = jest.fn();
 const mockRestoreSessionResult = jest.fn();
-const mockAuthUtils = { login: mockLogin, restoreSessionResult: mockRestoreSessionResult };
+const mockAuthUtils = { loginResult: mockLoginResult, restoreSessionResult: mockRestoreSessionResult };
+const mockRedirect = jest.fn<null, [{ href: string }]>(() => null);
+let mockIsAuthenticated = false;
 let mockIsLoading = false;
+
+jest.mock("expo-router", () => ({ Redirect: (props: { href: string }) => mockRedirect(props) }));
 
 jest.mock("../../src/components/app-context-provider", () => ({
     useAppContext: () => ({
-        isAuthenticated: false,
+        isAuthenticated: mockIsAuthenticated,
         isLoading: mockIsLoading
     })
 }));
@@ -19,7 +23,9 @@ jest.mock("../../src/components/operations-provider", () => ({
 
 describe("Login", () => {
     beforeEach(() => {
-        mockLogin.mockReset().mockResolvedValue(undefined);
+        mockLoginResult.mockReset().mockResolvedValue({ success: false });
+        mockRedirect.mockClear();
+        mockIsAuthenticated = false;
         mockRestoreSessionResult.mockReset().mockResolvedValue({ success: false });
         mockIsLoading = false;
     });
@@ -33,7 +39,7 @@ describe("Login", () => {
         await fireEvent.press(getByRole("button", { name: "Entrar" }));
 
         await waitFor(() =>
-            expect(mockLogin).toHaveBeenCalledWith({ username: "test_user", password: "secret" })
+            expect(mockLoginResult).toHaveBeenCalledWith({ username: "test_user", password: "secret" })
         );
     });
 
@@ -47,23 +53,42 @@ describe("Login", () => {
         await fireEvent.press(getByRole("button", { name: "Entrar" }));
 
         const credentials = { username: "test_user", password: "secret" };
-        expect(mockLogin.mock.calls).toEqual([[credentials], [credentials]]);
+        expect(mockLoginResult.mock.calls).toEqual([[credentials], [credentials]]);
     });
 
-    it("offers a saved-session retry after a connection failure", async () => {
+    it("stays on login after a failed refresh even with an older authenticated session", async () => {
+        mockIsAuthenticated = true;
         mockRestoreSessionResult
             .mockResolvedValueOnce({ success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } })
             .mockResolvedValueOnce({ success: true });
         const { findByRole, queryByRole } = await render(<Login />);
 
-        await fireEvent.press(await findByRole("button", { name: "Reintentar sesión guardada" }));
+        const retry = await findByRole("button", { name: "Reintentar sesión guardada" });
+        expect(mockRedirect).not.toHaveBeenCalled();
+
+        await fireEvent.press(retry);
 
         expect(mockRestoreSessionResult).toHaveBeenCalledTimes(2);
         expect(queryByRole("button", { name: "Reintentar sesión guardada" })).toBeNull();
+        expect(mockRedirect).toHaveBeenCalledWith({ href: "/tab-nav-screens" });
+    });
+
+    it("opens the device list only after a successful manual login when the previous session is still active", async () => {
+        mockIsAuthenticated = true;
+        mockLoginResult.mockResolvedValueOnce({ success: false }).mockResolvedValueOnce({ success: true });
+        const { getByLabelText, getByRole } = await render(<Login />);
+
+        await fireEvent.changeText(getByLabelText("Usuario"), "test_user");
+        await fireEvent.changeText(getByLabelText("Contraseña"), "secret");
+        await fireEvent.press(getByRole("button", { name: "Entrar" }));
+        expect(mockRedirect).not.toHaveBeenCalled();
+
+        await fireEvent.press(getByRole("button", { name: "Entrar" }));
+        expect(mockRedirect).toHaveBeenCalledWith({ href: "/tab-nav-screens" });
     });
 
     it("shows validation messages returned by the API", async () => {
-        mockLogin.mockResolvedValue([{ field: "username", message: "Usuario incorrecto" }]);
+        mockLoginResult.mockResolvedValue({ success: false, details: [{ field: "username", message: "Usuario incorrecto" }] });
         const { findByText, getByLabelText, getByRole } = await render(<Login />);
 
         await fireEvent.changeText(getByLabelText("Usuario"), "test_user");

@@ -1,4 +1,4 @@
-import type { ApiError } from "./api-error";
+import type { ApiError, ApiValidationErrorDetail } from "./api-error";
 
 type UserRole = "ADMIN" | "FTP" | "NET";
 
@@ -26,6 +26,9 @@ interface AuthResponse extends RefreshTokenRequest {
 export type LogoutRequest = RefreshTokenRequest;
 export type LoginResponse = AuthResponse;
 export type RefreshTokenResponse = AuthResponse;
+
+/** Result of a login attempt with validation details when available */
+export type LoginResult = { success: true } | { success: false; details?: ApiValidationErrorDetail[] };
 
 /** Session restoration result with an error when refresh was attempted */
 export type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };

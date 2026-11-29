@@ -26,11 +26,16 @@ export default function Index() {
     const palette = LOGIN_PALETTE[mode];
     const [validationErrors, setValidationErrors] = useState<ValidationErrors<LoginRequest>>({});
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+    const [canOpenDevices, setCanOpenDevices] = useState<boolean>(false);
     const [canRetrySession, setCanRetrySession] = useState<boolean>(false);
     const submitting = useRef<boolean>(false);
     const { control, handleSubmit } = useForm<LoginRequest>({ defaultValues: DEFAULT_VALUES, mode: "onChange" });
     const restoreSession = useCallback(function restoreSession(): Promise<void> {
         return authUtils.restoreSessionResult().then((result) => {
+            if (result.success) {
+                setCanOpenDevices(true);
+            }
+
             setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
         });
     }, [authUtils]);
@@ -43,8 +48,13 @@ export default function Index() {
         submitting.current = true;
         setIsSubmitting(true);
         try {
-            const validationDetails = await authUtils.login({ username: username.trim(), password });
-            setValidationErrors(validationDetails ? UiUtils.mapValidationErrors<LoginRequest>(validationDetails) : {});
+            const result = await authUtils.loginResult({ username: username.trim(), password });
+            if (result.success) {
+                setCanOpenDevices(true);
+            }
+
+            const details = result.success ? undefined : result.details;
+            setValidationErrors(details ? UiUtils.mapValidationErrors<LoginRequest>(details) : {});
         } finally {
             submitting.current = false;
             setIsSubmitting(false);
@@ -55,7 +65,7 @@ export default function Index() {
         void restoreSession();
     }, [restoreSession]);
 
-    if (isAuthenticated && !isSubmitting) {
+    if (isAuthenticated && canOpenDevices && !isSubmitting) {
         return <Redirect href="/tab-nav-screens" />;
     }
 

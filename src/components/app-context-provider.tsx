@@ -5,6 +5,15 @@ import type { Device } from "../types/devices";
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
+export function useAppContext(): AppContextValue {
+    const context = useContext(AppContext);
+    if (!context) {
+        throw new Error("useAppContext requires its provider");
+    }
+
+    return context;
+}
+
 export default function AppContextProvider(props: PropsWithChildren) {
     const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
     const [user, setUser] = useState<AuthUser | null>(null);
@@ -32,13 +41,4 @@ export default function AppContextProvider(props: PropsWithChildren) {
     };
 
     return <AppContext.Provider value={contextValue}>{props.children}</AppContext.Provider>;
-}
-
-export function useAppContext(): AppContextValue {
-    const context = useContext(AppContext);
-    if (!context) {
-        throw new Error("useAppContext requires its provider");
-    }
-
-    return context;
 }

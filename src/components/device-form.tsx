@@ -36,6 +36,33 @@ const DEFAULT_VALUES: DeviceFormValues = {
     mac_filter: false
 };
 
+function getDeviceValues(device: Device): DeviceFormValues {
+    const { name, type, connections, model, ip, ssid, wifi_pass, admin_pass, mac_filter } = device;
+    return {
+        name, type, connections,
+        model: model ?? "",
+        ip: ip ?? "",
+        ssid: ssid ?? "",
+        wifi_pass: wifi_pass ?? "",
+        admin_pass: admin_pass ?? "",
+        mac_filter: mac_filter ?? false
+    };
+}
+
+function getRequest(values: DeviceFormValues, device?: Device | null): DeviceFormRequest {
+    const { name, type, connections, model, ip } = values;
+    const request: CreateDeviceRequest = { name: name.trim(), type, connections, model: model || undefined, ip: ip || undefined };
+    if (type === "ROUTER") {
+        const { mac_filter, ssid, wifi_pass, admin_pass } = values;
+        request.mac_filter = mac_filter;
+        request.ssid = ssid.trim() || undefined;
+        request.wifi_pass = wifi_pass || undefined;
+        request.admin_pass = admin_pass || undefined;
+    }
+
+    return device ? { ...request, id: device.id } : request;
+}
+
 export default function DeviceForm(props: DeviceFormProps) {
     const { device, onSubmit } = props;
     const { mode } = useTheme();
@@ -321,31 +348,4 @@ export default function DeviceForm(props: DeviceFormProps) {
             />
         </ScrollView>
     );
-}
-
-function getDeviceValues(device: Device): DeviceFormValues {
-    const { name, type, connections, model, ip, ssid, wifi_pass, admin_pass, mac_filter } = device;
-    return {
-        name, type, connections,
-        model: model ?? "",
-        ip: ip ?? "",
-        ssid: ssid ?? "",
-        wifi_pass: wifi_pass ?? "",
-        admin_pass: admin_pass ?? "",
-        mac_filter: mac_filter ?? false
-    };
-}
-
-function getRequest(values: DeviceFormValues, device?: Device | null): DeviceFormRequest {
-    const { name, type, connections, model, ip } = values;
-    const request: CreateDeviceRequest = { name: name.trim(), type, connections, model: model || undefined, ip: ip || undefined };
-    if (type === "ROUTER") {
-        const { mac_filter, ssid, wifi_pass, admin_pass } = values;
-        request.mac_filter = mac_filter;
-        request.ssid = ssid.trim() || undefined;
-        request.wifi_pass = wifi_pass || undefined;
-        request.admin_pass = admin_pass || undefined;
-    }
-
-    return device ? { ...request, id: device.id } : request;
 }

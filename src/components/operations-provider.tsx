@@ -15,6 +15,10 @@ import { useAppContext } from "./app-context-provider";
 const OperationContext = createContext<OperationContextValue | undefined>(undefined);
 const SOCKET_SESSION_REFRESH_INTERVAL = 600000;
 
+export function useOperationContext(): OperationContextValue {
+    return useContext(OperationContext)!;
+}
+
 export default function OperationsProvider(props: PropsWithChildren) {
     const { isAuthenticated, setIsAuthenticated, setLoadingState, setUser } = useAppContext();
     const [storage] = useState<SecureStore>(() => new SecureStore());
@@ -101,8 +105,4 @@ export default function OperationsProvider(props: PropsWithChildren) {
     }, [apiClient, isAuthenticated, refreshSocketSession]);
 
     return <OperationContext.Provider value={contextValue}>{props.children}</OperationContext.Provider>;
-}
-
-export function useOperationContext(): OperationContextValue {
-    return useContext(OperationContext)!;
 }

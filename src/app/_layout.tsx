@@ -7,18 +7,6 @@ import { ROOT_LAYOUT, ROOT_LAYOUT_STYLES } from "@/src/styles/app/style";
 import { BackHandler, ToastAndroid, View } from "react-native";
 import { useEffect, useRef } from "react";
 
-export default function RootLayout() {
-    return (
-        <ThemeProvider>
-            <AppContextProvider>
-                <OperationsProvider>
-                    <ThemedRootLayout />
-                </OperationsProvider>
-            </AppContextProvider>
-        </ThemeProvider>
-    );
-}
-
 function ThemedRootLayout() {
     const lastTouch = useRef(0);
     const { mode } = useTheme();
@@ -70,5 +58,17 @@ function ThemedRootLayout() {
                 })}
             </Stack>
         </View>
+    );
+}
+
+export default function RootLayout() {
+    return (
+        <ThemeProvider>
+            <AppContextProvider>
+                <OperationsProvider>
+                    <ThemedRootLayout />
+                </OperationsProvider>
+            </AppContextProvider>
+        </ThemeProvider>
     );
 }

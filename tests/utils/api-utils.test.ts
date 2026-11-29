@@ -196,14 +196,14 @@ describe("ApiUtils", () => {
         jest.mocked(axios.post).mockResolvedValue({ data: LOGIN_RESPONSE });
         const request = { username: "ronin", password: "secret" };
         expect(await ApiUtils.login(request)).toEqual({ success: true, data: LOGIN_RESPONSE });
-        expect(axios.post).toHaveBeenCalledWith(`${API_URL}/auth`, request);
+        expect(axios.post).toHaveBeenCalledWith(`${API_URL}/auth`, request, { timeout: 10000 });
     });
 
     it("refreshes authentication tokens", async () => {
         jest.mocked(axios.post).mockResolvedValue({ data: LOGIN_RESPONSE });
         const request = { refreshToken: "refresh-token" };
         expect(await ApiUtils.refreshToken(request)).toEqual({ success: true, data: LOGIN_RESPONSE });
-        expect(axios.post).toHaveBeenCalledWith(`${API_URL}/auth/refresh`, request);
+        expect(axios.post).toHaveBeenCalledWith(`${API_URL}/auth/refresh`, request, { timeout: 10000 });
     });
 
     it("logs out", async () => {

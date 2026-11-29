@@ -49,7 +49,7 @@ describe("AuthUtils", () => {
 
     it("stores the refresh token and authenticates the user after a successful login", async () => {
         jest.spyOn(ApiUtils, "login").mockResolvedValue({ success: true, data: LOGIN_RESPONSE });
-        await authUtils.login(CREDENTIALS);
+        await expect(authUtils.loginResult(CREDENTIALS)).resolves.toEqual({ success: true });
         expect(secureStoreUtils.set).toHaveBeenCalledWith("refreshToken", { refreshToken: "refresh-token" });
         expect(setUser).toHaveBeenCalledWith(USER);
         expect(setIsAuthenticated).toHaveBeenCalledWith(true);
@@ -60,7 +60,7 @@ describe("AuthUtils", () => {
             success: false,
             error: { code: "INVALID_CREDENTIALS", message: "Credenciales incorrectas" }
         });
-        await authUtils.login(CREDENTIALS);
+        await expect(authUtils.loginResult(CREDENTIALS)).resolves.toEqual({ success: false });
         expect(setUser).not.toHaveBeenCalled();
         expect(setIsAuthenticated).not.toHaveBeenCalled();
         expect(UiUtils.showMessage).toHaveBeenCalledWith("Credenciales incorrectas");

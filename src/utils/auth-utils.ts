@@ -1,5 +1,5 @@
 import type { ApiResponse } from "../types/api-response";
-import type { LoginRequest, LoginResponse, RefreshTokenRequest, SessionRestoreResult } from "../types/auth";
+import type { LoginRequest, LoginResponse, LoginResult, RefreshTokenRequest, SessionRestoreResult } from "../types/auth";
 import axios from "axios";
 import type { AuthManagerDependencies } from "../types/operation-context";
 import UiUtils from "./ui-utils";
@@ -39,20 +39,29 @@ export default class AuthManager {
      * @returns Validation error details or nothing
      */
     async login(credentials: LoginRequest): Promise<ApiValidationErrorDetail[] | undefined> {
+        const result = await this.loginResult(credentials);
+        return result.success ? undefined : result.details;
+    }
+
+    /**
+     * Authenticates a user and reports the outcome of the login attempt
+     *
+     * @param credentials Login credentials
+     * @returns Login outcome
+     */
+    async loginResult(credentials: LoginRequest): Promise<LoginResult> {
         if (this.restoreSessionRequest) {
             await this.restoreSessionRequest;
         }
 
         const { apiClient } = this.dependencies;
         const result = await this.authenticate(() => apiClient.login(credentials));
-        if (!result.success) {
-            const { code, details } = result.error;
-            if (code === "VALIDATION_FAILED" && details) {
-                return details;
-            }
+        if (result.success) {
+            return { success: true };
         }
 
-        return undefined;
+        const { code, details } = result.error;
+        return code === "VALIDATION_FAILED" && details ? { success: false, details } : { success: false };
     }
 
     /**

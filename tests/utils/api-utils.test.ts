@@ -1,6 +1,7 @@
 import axios, { isAxiosError } from "axios";
 import ApiUtilsClass from "../../src/utils/api-utils";
 import type { Storage } from "../../src/utils/storage/storage";
+import type { SocketSession } from "../../src/types/socket-session";
 import { LoginResponse } from "../../src/types/auth";
 import { CreateDeviceRequest, Device, UpdateDeviceRequest } from "../../src/types/devices";
 
@@ -23,6 +24,7 @@ class MockWebSocket {
 }
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://api.test";
+const SOCKET_SESSION: SocketSession = { id: "socket-1", expiresAt: "2027-01-01T00:00:00.000Z" };
 const STORAGE: Storage = { get: jest.fn(), set: jest.fn(), delete: jest.fn() };
 let ApiUtils: ApiUtilsClass;
 const DEVICE: Device = { id: "device-1", name: "Laptop", type: "CLIENT", connections: [{ mac: "AA:BB", ctype: "WIFI" }] };
@@ -93,6 +95,78 @@ describe("ApiUtils", () => {
 
         await Promise.all([ApiUtils.refreshSocketSession(), ApiUtils.refreshSocketSession()]);
         expect(axios.post).toHaveBeenCalledTimes(1);
+    });
+
+    it("reuses a pending session request and opens the socket on resume", async () => {
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        let finishRequest: ((response: { data: SocketSession }) => void) | undefined;
+        jest.mocked(axios.post).mockReturnValueOnce(new Promise((resolve) => {
+            finishRequest = resolve;
+        }));
+
+        const pending = ApiUtils.refreshSocketSession();
+        ApiUtils.suspendSocketSession();
+        const resumed = ApiUtils.refreshSocketSession();
+        finishRequest?.({ data: SOCKET_SESSION });
+        await Promise.all([pending, resumed]);
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(MockWebSocket.instances.map(({ url }) => url)).toEqual(["wss://api.test/events/socket-1"]);
+    });
+
+    it("keeps the socket closed in the background when an expired session is replaced", async () => {
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        jest.mocked(axios.post).mockResolvedValueOnce({ data: SOCKET_SESSION });
+        await ApiUtils.refreshSocketSession();
+        const [initialSocket] = MockWebSocket.instances;
+        initialSocket.onopen?.();
+
+        let failRenewal: ((reason: unknown) => void) | undefined;
+        jest.mocked(axios.post)
+            .mockReturnValueOnce(new Promise((_, reject) => {
+                failRenewal = reject;
+            }))
+            .mockResolvedValueOnce({ data: { ...SOCKET_SESSION, id: "socket-2" } });
+        jest.mocked(isAxiosError).mockReturnValueOnce(true);
+        const renewal = ApiUtils.refreshSocketSession();
+        ApiUtils.suspendSocketSession();
+        failRenewal?.({ response: { data: { code: "SOCKET_SESSION_NOT_FOUND", message: "Session expired" } } });
+        await renewal;
+
+        expect(initialSocket.close).toHaveBeenCalled();
+        expect(MockWebSocket.instances).toHaveLength(1);
+    });
+
+    it("ignores a pending token read from before suspension after a quick resume", async () => {
+        let finishTokenRead: ((token: string) => void) | undefined;
+        jest.mocked(STORAGE.get)
+            .mockReturnValueOnce(new Promise((resolve) => {
+                finishTokenRead = resolve;
+            }))
+            .mockResolvedValueOnce("access-token");
+        jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
+
+        await ApiUtils.refreshSocketSession();
+        ApiUtils.suspendSocketSession();
+        const resumed = ApiUtils.refreshSocketSession();
+        finishTokenRead?.("access-token");
+        await resumed;
+
+        expect(MockWebSocket.instances).toHaveLength(1);
+    });
+
+    it("keeps the resumed connection when the old socket closes late", async () => {
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
+
+        await ApiUtils.refreshSocketSession();
+        const [initialSocket] = MockWebSocket.instances;
+        ApiUtils.suspendSocketSession();
+        await ApiUtils.refreshSocketSession();
+        initialSocket.onclose?.();
+        await ApiUtils.refreshSocketSession();
+
+        expect(MockWebSocket.instances).toHaveLength(2);
     });
 
     it("clears entity versions with the local socket session", async () => {

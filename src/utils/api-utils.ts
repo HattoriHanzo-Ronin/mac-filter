@@ -30,6 +30,7 @@ import type { SocketNotification, SocketSession } from "../types/socket-session"
  * @author HattoriHanzo-Ronin
  */
 export default class ApiClient {
+    private static readonly AUTH_REQUEST_TIMEOUT_MS = 10000;
     private static readonly CONNECTION_ERROR = Object.freeze({ code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } as const);
     private static readonly CONNECTION_ERROR_CODES = new Set([
         "ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND", "ECONNRESET", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"
@@ -119,7 +120,9 @@ export default class ApiClient {
      */
     async login(request: LoginRequest): Promise<ApiResponse<LoginResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request);
+            const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
+                timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
+            });
             return data;
         });
     }
@@ -132,7 +135,9 @@ export default class ApiClient {
      */
     async refreshToken(request: RefreshTokenRequest): Promise<ApiResponse<RefreshTokenResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request);
+            const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
+                timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
+            });
             return data;
         });
     }

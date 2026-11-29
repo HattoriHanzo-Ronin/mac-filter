@@ -55,6 +55,17 @@ describe("OperationsProvider API errors", () => {
         expect(UiUtils.showMessage).toHaveBeenCalledWith(CONNECTION_ERROR.error.message);
     });
 
+    it("also displays the general validation error for foreground API operations", async () => {
+        const validationError: ApiErrorResponse = {
+            success: false,
+            error: { code: "VALIDATION_FAILED", message: "Datos inválidos", details: [{ field: "name", message: "Campo obligatorio" }] }
+        };
+        const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
+
+        await expect(result.current.executeApiRequest(async () => validationError)).resolves.toEqual(validationError);
+        expect(UiUtils.showMessage).toHaveBeenCalledWith(validationError.error.message);
+    });
+
     it("shows the same connection error for a foreground request", async () => {
         const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 

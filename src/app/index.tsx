@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { type GestureResponderEvent, ImageBackground, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,29 +19,43 @@ import UiUtils from "../utils/ui-utils";
 const DEFAULT_VALUES: LoginRequest = { username: "", password: "" };
 
 export default function Index() {
-    const { isAuthenticated, isLoading } = useAppContext();
-    const { authUtils, loadingUtils } = useOperationContext();
+    const { isAuthenticated } = useAppContext();
+    const { authUtils } = useOperationContext();
     const { mode } = useTheme();
     const theme = LOGIN_STYLES[mode];
     const palette = LOGIN_PALETTE[mode];
     const [validationErrors, setValidationErrors] = useState<ValidationErrors<LoginRequest>>({});
-    const {
-        control,
-        handleSubmit,
-        formState: { isSubmitting }
-    } = useForm<LoginRequest>({ defaultValues: DEFAULT_VALUES, mode: "onChange" });
-    const isSubmitDisabled = isLoading || isSubmitting;
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+    const [canRetrySession, setCanRetrySession] = useState<boolean>(false);
+    const submitting = useRef<boolean>(false);
+    const { control, handleSubmit } = useForm<LoginRequest>({ defaultValues: DEFAULT_VALUES, mode: "onChange" });
+    const restoreSession = useCallback(function restoreSession(): Promise<void> {
+        return authUtils.restoreSessionResult().then((result) => {
+            setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
+        });
+    }, [authUtils]);
 
     async function submitLogin({ username, password }: LoginRequest): Promise<void> {
-        const validationDetails = await loadingUtils.run(() => authUtils.login({ username: username.trim(), password }));
-        setValidationErrors(validationDetails ? UiUtils.mapValidationErrors<LoginRequest>(validationDetails) : {});
+        if (submitting.current) {
+            return;
+        }
+
+        submitting.current = true;
+        setIsSubmitting(true);
+        try {
+            const validationDetails = await authUtils.login({ username: username.trim(), password });
+            setValidationErrors(validationDetails ? UiUtils.mapValidationErrors<LoginRequest>(validationDetails) : {});
+        } finally {
+            submitting.current = false;
+            setIsSubmitting(false);
+        }
     }
 
     useEffect(() => {
-        void loadingUtils.run(() => authUtils.restoreSession());
-    }, [authUtils, loadingUtils]);
+        void restoreSession();
+    }, [restoreSession]);
 
-    if (isAuthenticated) {
+    if (isAuthenticated && !isSubmitting) {
         return <Redirect href="/tab-nav-screens" />;
     }
 
@@ -64,7 +78,7 @@ export default function Index() {
                                 autoCapitalize="none"
                                 autoComplete="username"
                                 control={control}
-                                editable={!isLoading}
+                                editable={!isSubmitting}
                                 name="username"
                                 onValueChange={() => UiUtils.clearValidationError(setValidationErrors, "username")}
                                 placeholder=""
@@ -80,7 +94,7 @@ export default function Index() {
                             autoComplete="password"
                             containerStyle={[inputContainer, theme.inputContainer]}
                             control={control}
-                            editable={!isLoading}
+                            editable={!isSubmitting}
                             iconColor={palette.icon}
                             inputStyle={[input, theme.input]}
                             leftIcon="lock-closed-outline"
@@ -93,11 +107,22 @@ export default function Index() {
                     </FormField>
                     <CustomButton
                         buttonStyle={theme.button}
-                        disabled={isSubmitDisabled}
+                        disabled={isSubmitting}
                         label="Entrar"
-                        loading={isLoading || isSubmitting}
+                        loading={isSubmitting}
                         onPress={(event?: GestureResponderEvent) => void handleSubmit(submitLogin)(event)}
                     />
+                    {canRetrySession && (
+                        <CustomButton
+                            buttonStyle={theme.button}
+                            disabled={isSubmitting}
+                            label="Reintentar sesión guardada"
+                            onPress={() => {
+                                setCanRetrySession(false);
+                                void restoreSession();
+                            }}
+                        />
+                    )}
                 </View>
             </SafeAreaView>
         </ImageBackground>

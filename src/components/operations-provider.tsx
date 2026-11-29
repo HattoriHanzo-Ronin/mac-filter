@@ -104,10 +104,5 @@ export default function OperationsProvider(props: PropsWithChildren) {
 }
 
 export function useOperationContext(): OperationContextValue {
-    const context = useContext(OperationContext);
-    if (!context) {
-        throw new Error("useOperationContext requires its provider");
-    }
-
-    return context;
+    return useContext(OperationContext)!;
 }

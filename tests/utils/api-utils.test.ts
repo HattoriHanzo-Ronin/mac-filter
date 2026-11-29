@@ -324,12 +324,38 @@ describe("ApiUtils", () => {
         expect(await ApiUtils.getDevices()).toEqual({ success: false, error });
     });
 
-    it("returns a network error when the request fails without a response", async () => {
-        jest.mocked(axios.get).mockRejectedValue(new Error("Network error"));
-        const result = await ApiUtils.getDevices();
-        expect(result.success).toBe(false);
-        if (!result.success) {
-            expect(result.error.code).toBe("NETWORK_ERROR");
+    it.each(["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"])(
+        "returns the standard connection error for %s",
+        async (code) => {
+            jest.mocked(axios.get).mockRejectedValue({ code });
+            jest.mocked(isAxiosError).mockReturnValueOnce(true);
+            expect(await ApiUtils.getDevices()).toEqual({
+                success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+            });
         }
+    );
+
+    it.each([502, 503, 504])("returns the standard connection error for a gateway response with status %i", async (status) => {
+        jest.mocked(axios.post).mockRejectedValue({ response: { status, data: "<html>Unavailable</html>" } });
+        jest.mocked(isAxiosError).mockReturnValueOnce(true);
+        expect(await ApiUtils.login({ username: "ronin", password: "secret" })).toEqual({
+            success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+        });
+    });
+
+    it("normalizes a network error returned by the API", async () => {
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 503, data: { code: "NETWORK_ERROR", message: "Unavailable" } } });
+        jest.mocked(isAxiosError).mockReturnValueOnce(true);
+        expect(await ApiUtils.getDevices()).toEqual({
+            success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+        });
+    });
+
+    it("provides a generic error for an unstructured HTTP rejection", async () => {
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 403, data: "<html>Forbidden</html>" } });
+        jest.mocked(isAxiosError).mockReturnValueOnce(true);
+        expect(await ApiUtils.getDevices()).toEqual({
+            success: false, error: { code: "API_OPERATION_FAILED", message: "No se pudo completar la operación" }
+        });
     });
 });

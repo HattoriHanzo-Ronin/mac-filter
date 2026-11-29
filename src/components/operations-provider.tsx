@@ -29,24 +29,27 @@ export default function OperationsProvider(props: PropsWithChildren) {
         request: (apiClient: ApiClient) => Promise<ApiResponse<T>>,
         isBackground = false
     ): Promise<ApiResponse<T>> {
-        return (async function execute(canRetry: boolean): Promise<ApiResponse<T>> {
-            const executeRequest = async (): Promise<ApiResponse<T>> => {
-                const result = await request(apiClient);
-                if (!result.success) {
-                    const { code, message } = result.error;
-                    if (canRetry && code === "INVALID_TOKEN" && (await authUtils.restoreSession())) {
-                        return execute(false);
-                    }
-
-                    if (!isBackground) {
-                        UiUtils.showMessage(message);
-                    }
+        const executeRequest = async (): Promise<ApiResponse<T>> => {
+            const { revision } = authUtils;
+            let result = await request(apiClient);
+            if (!result.success && result.error.code === "INVALID_TOKEN") {
+                const restored = await authUtils.restoreSessionResult(revision);
+                if (!restored.success && restored.error?.code === "NETWORK_ERROR") {
+                    return { success: false, error: restored.error };
                 }
 
-                return result;
-            };
-            return isBackground ? executeRequest() : loadingUtils.run(executeRequest);
-        })(true);
+                if (restored.success) {
+                    result = await request(apiClient);
+                }
+            }
+
+            if (!result.success && !isBackground) {
+                UiUtils.showApiError(result.error);
+            }
+
+            return result;
+        };
+        return isBackground ? executeRequest() : loadingUtils.run(executeRequest);
     }, [apiClient, authUtils, loadingUtils]);
     const refreshSocketSession = useCallback((): void => {
         void executeApiRequest((apiClient) => apiClient.refreshSocketSession(), true);

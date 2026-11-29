@@ -1,6 +1,6 @@
-import { ToastAndroid } from "react-native";
+import { AppState, ToastAndroid } from "react-native";
 import type { Dispatch, SetStateAction } from "react";
-import type { ApiValidationErrorDetail } from "../types/api-error";
+import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
 import type { Device } from "../types/devices";
 import {
     DeviceDisplayProperty,
@@ -99,6 +99,17 @@ export default class UiUtils {
      */
     static showMessage(message: string, duration: MessageDuration = "LONG"): void {
         ToastAndroid.show(message, duration === "LONG" ? ToastAndroid.LONG : ToastAndroid.SHORT);
+    }
+
+    /**
+     * Displays an API error while the app is active
+     *
+     * @param error API error
+     */
+    static showApiError({ code, message }: ApiError): void {
+        if (AppState.currentState === "active" && code !== "INVALID_TOKEN" && message) {
+            UiUtils.showMessage(message);
+        }
     }
 
     /**

@@ -30,6 +30,12 @@ import type { SocketNotification, SocketSession } from "../types/socket-session"
  * @author HattoriHanzo-Ronin
  */
 export default class ApiClient {
+    private static readonly CONNECTION_ERROR = Object.freeze({ code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } as const);
+    private static readonly CONNECTION_ERROR_CODES = new Set([
+        "ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND", "ECONNRESET", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"
+    ]);
+    private static readonly CONNECTION_ERROR_STATUSES = new Set([502, 503, 504]);
+
     private devicesVersion = "0";
     private whitelistVersion = "0";
     private readonly dependencies: ApiClientDependencies;
@@ -349,26 +355,47 @@ export default class ApiClient {
         try {
             return { success: true, data: await callback() };
         } catch (err) {
-            if (err instanceof AxiosError || isAxiosError<ApiError>(err)) {
-                const { response, code, config } = err;
-                if (response) {
-                    const { data, status } = response;
-                    if (status >= 500) {
-                        console.error("API request failed", { method: config?.method, status });
-                    }
+            return { success: false, error: this.normalizeRequestError(err) };
+        }
+    }
 
-                    return { success: false, error: data };
+    private normalizeRequestError(error: unknown): ApiError {
+        if (error instanceof AxiosError || isAxiosError(error)) {
+            const { response, code, config } = error;
+            const method = config?.method;
+            if (response) {
+                const { data, status } = response;
+                if (status >= 500) {
+                    console.error("API request failed", { method, status });
                 }
 
-                if (code !== "ERR_CANCELED") {
-                    console.warn("API transport failed", { method: config?.method, code });
+                if (this.isApiError(data)) {
+                    return data.code === ApiClient.CONNECTION_ERROR.code ? { ...data, ...ApiClient.CONNECTION_ERROR } : data;
                 }
-            } else {
-                console.error("API operation failed", { errorType: err instanceof Error ? err.name : typeof err });
+
+                if (ApiClient.CONNECTION_ERROR_STATUSES.has(status)) {
+                    return { ...ApiClient.CONNECTION_ERROR };
+                }
+            } else if (code !== "ERR_CANCELED") {
+                console.warn("API transport failed", { method, code });
+                if (code && ApiClient.CONNECTION_ERROR_CODES.has(code)) {
+                    return { ...ApiClient.CONNECTION_ERROR };
+                }
+            }
+        } else {
+            if (this.isApiError(error)) {
+                return error.code === ApiClient.CONNECTION_ERROR.code ? { ...error, ...ApiClient.CONNECTION_ERROR } : error;
             }
 
-            return { success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } };
+            console.error("API operation failed", { errorType: error instanceof Error ? error.name : typeof error });
         }
+
+        return { code: "API_OPERATION_FAILED", message: "No se pudo completar la operación" };
+    }
+
+    private isApiError(data: unknown): data is ApiError {
+        return typeof data === "object" && data !== null && "code" in data && typeof data.code === "string"
+            && "message" in data && typeof data.message === "string";
     }
 
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {

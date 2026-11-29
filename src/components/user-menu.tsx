@@ -11,6 +11,11 @@ import type { ValidationErrors } from "@/src/types/ui";
 import type { DialogProps, UpdatePasswordRequest, UpdateUsernameRequest, UserMenuSectionProps } from "@/src/types/users";
 import UiUtils from "@/src/utils/ui-utils";
 
+function closeDialog(setIsVisible: Dispatch<SetStateAction<boolean>>, onClose: () => void): void {
+    setIsVisible(false);
+    onClose();
+}
+
 export function Dialog(props: DialogProps) {
     const { children, visible, onCancel, onAccept } = props;
     const { mode } = useTheme();
@@ -34,11 +39,6 @@ export function Dialog(props: DialogProps) {
             </View>
         </Modal>
     );
-}
-
-function closeDialog(setIsVisible: Dispatch<SetStateAction<boolean>>, onClose: () => void): void {
-    setIsVisible(false);
-    onClose();
 }
 
 function ChangeUsernameMenu(props: UserMenuSectionProps) {

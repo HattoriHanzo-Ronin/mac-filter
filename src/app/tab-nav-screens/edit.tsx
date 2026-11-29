@@ -1,6 +1,5 @@
 import { Redirect } from "expo-router";
 import type { DeviceFormRequest } from "@/src/types/form";
-import type { UpdateDeviceRequest } from "@/src/types/devices";
 import { useAppContext } from "@/src/components/app-context-provider";
 import { useOperationContext } from "@/src/components/operations-provider";
 import DeviceForm from "@/src/components/device-form";
@@ -13,13 +12,18 @@ export default function Edit() {
     const { executeApiRequest } = useOperationContext();
 
     async function updateDevice(request: DeviceFormRequest): Promise<ApiErrorResponse | undefined> {
-        const result = await executeApiRequest((apiUtils) => apiUtils.updateDevice(request as UpdateDeviceRequest));
+        if (!("id" in request)) {
+            throw new Error("Updating a device requires an identifier");
+        }
+
+        const result = await executeApiRequest((apiClient) => apiClient.updateDevice(request));
         if (!result.success) {
             return result;
         }
 
         const { data } = result;
-        setDevices((devices) => devices.map((device) => (device.id === lastDevice?.id ? data : device)));
+        const selectedId = lastDevice?.id;
+        setDevices((devices) => devices.map((device) => (device.id === selectedId ? data : device)));
         setLastDevice(data);
         return undefined;
     }

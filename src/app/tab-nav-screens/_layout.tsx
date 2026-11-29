@@ -1,13 +1,13 @@
 import { withLayoutContext } from "expo-router";
 import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
 import { useTheme } from "@/src/components/theme-provider";
-import { tabLayoutStyles } from "@/src/styles/tab-nav-screens/style";
+import { TAB_LAYOUT_STYLES } from "@/src/styles/tab-nav-screens/style";
 
 const Tab = withLayoutContext(createMaterialTopTabNavigator().Navigator);
 
 export default function Layout() {
     const { mode } = useTheme();
-    const theme = tabLayoutStyles[mode];
+    const theme = TAB_LAYOUT_STYLES[mode];
     const tabs = [
         { name: "Agregar", path: "add" },
         { name: "Lista", path: "index" },
@@ -24,9 +24,11 @@ export default function Layout() {
                 tabBarStyle: theme.bar
             }}
         >
-            {tabs.map(({ name, path }) => (
-                <Tab.Screen key={path} name={path} options={{ title: name }} />
-            ))}
+            {tabs.map(({ name, path }) => {
+                return (
+                    <Tab.Screen key={path} name={path} options={{ title: name }} />
+                );
+            })}
         </Tab>
     );
 }

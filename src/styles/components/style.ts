@@ -1,26 +1,19 @@
 import { StyleSheet } from "react-native";
-import { commons, darkTheme, lightTheme, type ThemeColors, type ThemeMode } from "@/src/styles/style";
+import { COMMONS, DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "@/src/styles/style";
 
-export const screenBackground = StyleSheet.create({
+const SCREEN_BACKGROUND = StyleSheet.create({
     container: { flex: 1 }
 });
 
-function createScreenBackgroundStyles(theme: ThemeColors, mode: ThemeMode) {
-    return StyleSheet.create({
-        container: { backgroundColor: theme.background },
-        image: { opacity: mode === "dark" ? 0.16 : 0.1 }
-    });
-}
-
-export const screenBackgroundStyles = {
-    dark: createScreenBackgroundStyles(darkTheme, "dark"),
-    light: createScreenBackgroundStyles(lightTheme, "light")
+const SCREEN_BACKGROUND_STYLES = {
+    dark: createScreenBackgroundStyles(DARK_THEME, "dark"),
+    light: createScreenBackgroundStyles(LIGHT_THEME, "light")
 };
 
-export const deviceForm = StyleSheet.create({
+const DEVICE_FORM = StyleSheet.create({
     screen: { flex: 1 },
     form: { paddingHorizontal: 22, paddingTop: "15%", paddingBottom: 40, gap: 14 },
-    label: { ...commons.label, fontSize: 17 },
+    label: { ...COMMONS.label, fontSize: 17 },
     connectionTypeLabel: { width: "32%", lineHeight: 21 },
     connectionTypeValue: { flex: 1 },
     connectionMacLabel: { width: 48, paddingTop: 14 },
@@ -36,64 +29,40 @@ export const deviceForm = StyleSheet.create({
     connection: { position: "relative", width: "100%", gap: 12, paddingVertical: 14 },
     connectionType: { width: "100%", flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 42 },
     connectionMac: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: 10 },
-    error: commons.error
+    error: COMMONS.error
 });
 
-export const deviceFormDynamic = {
+const DEVICE_FORM_DYNAMIC = {
     form: (safeBottom: number) => ({ paddingBottom: safeBottom + 72 })
 };
 
-function createDeviceFormStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    return StyleSheet.create({
-        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
-        label: { color: isDark ? theme.textMuted : theme.text },
-        passwordTextInput: { color: isDark ? theme.text : "#27205f" },
-        input: { color: isDark ? theme.text : "#27205f", borderColor: isDark ? "#293036" : theme.border, backgroundColor: theme.surfaceMuted },
-        pickerContainer: { borderColor: isDark ? "#293036" : theme.border, backgroundColor: theme.surfaceMuted },
-        connectionSeparator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? "rgba(101, 183, 159, 0.3)" : "rgba(78, 67, 194, 0.3)" },
-        accentText: { color: isDark ? "#65b79f" : "#4e43c2" },
-        primaryButton: { backgroundColor: theme.accent }
-    });
-}
-
-export const deviceFormStyles = {
-    dark: createDeviceFormStyles(darkTheme, "dark"),
-    light: createDeviceFormStyles(lightTheme, "light")
+const DEVICE_FORM_STYLES = {
+    dark: createDeviceFormStyles(DARK_THEME, "dark"),
+    light: createDeviceFormStyles(LIGHT_THEME, "light")
 };
 
-export const deviceFormPalette = {
-    light: { icon: "#4e43c2", picker: "#30266f", switch: "#378f73", remove: "#a65f65" },
-    dark: { icon: "#65b79f", picker: "#f1f3f4", switch: "#247d68", remove: "#c47a7e" }
+const DEVICE_FORM_PALETTE = {
+    light: { icon: "#4e43c2", picker: "#30266f", switchThumb: LIGHT_THEME.accent, switchTrack: { false: "#777", true: LIGHT_THEME.accent }, remove: "#a65f65" },
+    dark: { icon: "#65b79f", picker: "#f1f3f4", switchThumb: DARK_THEME.accent, switchTrack: { false: "#777", true: DARK_THEME.accent }, remove: "#c47a7e" }
 };
 
-export const loadingWindow = StyleSheet.create({
+const LOADING_WINDOW = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24 },
     window: { minWidth: 180, alignItems: "center", gap: 16, paddingHorizontal: 28, paddingVertical: 24, borderWidth: 1, borderRadius: 14, elevation: 8, shadowColor: "black", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.22, shadowRadius: 8 },
     text: { fontSize: 17, fontWeight: "600" }
 });
 
-function createLoadingWindowStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    return StyleSheet.create({
-        backdrop: { backgroundColor: isDark ? "rgba(0, 0, 0, 0.24)" : "rgba(25, 20, 50, 0.14)" },
-        window: { borderColor: theme.border, backgroundColor: isDark ? theme.surface : theme.background },
-        text: { color: theme.text },
-        indicator: { color: isDark ? "#65b79f" : theme.accent }
-    });
-}
-
-export const loadingWindowStyles = {
-    dark: createLoadingWindowStyles(darkTheme, "dark"),
-    light: createLoadingWindowStyles(lightTheme, "light")
+const LOADING_WINDOW_STYLES = {
+    dark: createLoadingWindowStyles(DARK_THEME, "dark"),
+    light: createLoadingWindowStyles(LIGHT_THEME, "light")
 };
 
-export const passwordInput = StyleSheet.create({
+const PASSWORD_INPUT = StyleSheet.create({
     container: { flexDirection: "row", alignItems: "center", gap: 12 },
     input: { flex: 1 }
 });
 
-export const formField = StyleSheet.create({
+const FORM_FIELD = StyleSheet.create({
     field: {
         gap: 6
     },
@@ -103,14 +72,14 @@ export const formField = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between"
     },
-    label: commons.label
+    label: COMMONS.label
 });
 
-export const validationMessages = StyleSheet.create({
-    error: commons.error
+const VALIDATION_MESSAGES = StyleSheet.create({
+    error: COMMONS.error
 });
 
-export const commonComponents = StyleSheet.create({
+const COMMON_COMPONENTS = StyleSheet.create({
     pickerContainer: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 9 },
     picker: { flex: 1, fontSize: 17 },
     pickerItem: { flex: 1, fontSize: 17 },
@@ -123,29 +92,17 @@ export const commonComponents = StyleSheet.create({
     searchButton: { width: 100 }
 });
 
-function createCommonComponentStyles(theme: ThemeColors, mode: ThemeMode) {
-    const isDark = mode === "dark";
-    return StyleSheet.create({
-        pickerContainer: { borderColor: theme.border, backgroundColor: theme.surfaceMuted },
-        pickerDialog: { borderColor: theme.border, backgroundColor: isDark ? "#111416" : theme.background },
-        pickerOption: { borderBottomColor: isDark ? "#30373d" : "#ded9ed" },
-        selectedPickerOption: { backgroundColor: theme.accentMuted },
-        picker: { color: theme.text },
-        searchInput: { color: isDark ? theme.text : "#27205f", borderColor: theme.border, backgroundColor: isDark ? theme.surface : theme.surfaceMuted }
-    });
-}
-
-export const commonComponentStyles = {
-    dark: createCommonComponentStyles(darkTheme, "dark"),
-    light: createCommonComponentStyles(lightTheme, "light")
+const COMMON_COMPONENT_STYLES = {
+    dark: createCommonComponentStyles(DARK_THEME, "dark"),
+    light: createCommonComponentStyles(LIGHT_THEME, "light")
 };
 
-export const commonComponentsPalette = {
+const COMMON_COMPONENTS_PALETTE = {
     light: { placeholder: "#77718d", picker: "#30266f" },
     dark: { placeholder: "#8e959a", picker: "#f1f3f4" }
 };
 
-export const customButton = StyleSheet.create({
+const CUSTOM_BUTTON = StyleSheet.create({
     pressable: {
         width: "100%"
     },
@@ -170,3 +127,64 @@ export const customButton = StyleSheet.create({
         opacity: 0.82
     }
 });
+
+function createScreenBackgroundStyles(theme: ThemeColors, mode: ThemeMode) {
+    return StyleSheet.create({
+        container: { backgroundColor: theme.background },
+        image: { opacity: mode === "dark" ? 0.16 : 0.1 }
+    });
+}
+
+function createDeviceFormStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    return StyleSheet.create({
+        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
+        label: { color: isDark ? theme.textMuted : theme.text },
+        passwordTextInput: { color: isDark ? theme.text : "#27205f" },
+        input: { color: isDark ? theme.text : "#27205f", borderColor: isDark ? "#293036" : theme.border, backgroundColor: theme.surfaceMuted },
+        pickerContainer: { borderColor: isDark ? "#293036" : theme.border, backgroundColor: theme.surfaceMuted },
+        connectionSeparator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? "rgba(101, 183, 159, 0.3)" : "rgba(78, 67, 194, 0.3)" },
+        accentText: { color: isDark ? "#65b79f" : "#4e43c2" },
+        primaryButton: { backgroundColor: theme.accent }
+    });
+}
+
+function createLoadingWindowStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    return StyleSheet.create({
+        backdrop: { backgroundColor: isDark ? "rgba(0, 0, 0, 0.24)" : "rgba(25, 20, 50, 0.14)" },
+        window: { borderColor: theme.border, backgroundColor: isDark ? theme.surface : theme.background },
+        text: { color: theme.text },
+        indicator: { color: isDark ? "#65b79f" : theme.accent }
+    });
+}
+
+function createCommonComponentStyles(theme: ThemeColors, mode: ThemeMode) {
+    const isDark = mode === "dark";
+    return StyleSheet.create({
+        pickerContainer: { borderColor: theme.border, backgroundColor: theme.surfaceMuted },
+        pickerDialog: { borderColor: theme.border, backgroundColor: isDark ? "#111416" : theme.background },
+        pickerOption: { borderBottomColor: isDark ? "#30373d" : "#ded9ed" },
+        selectedPickerOption: { backgroundColor: theme.accentMuted },
+        picker: { color: theme.text },
+        searchInput: { color: isDark ? theme.text : "#27205f", borderColor: theme.border, backgroundColor: isDark ? theme.surface : theme.surfaceMuted }
+    });
+}
+
+export {
+    SCREEN_BACKGROUND,
+    SCREEN_BACKGROUND_STYLES,
+    DEVICE_FORM,
+    DEVICE_FORM_DYNAMIC,
+    DEVICE_FORM_STYLES,
+    DEVICE_FORM_PALETTE,
+    LOADING_WINDOW,
+    LOADING_WINDOW_STYLES,
+    PASSWORD_INPUT,
+    FORM_FIELD,
+    VALIDATION_MESSAGES,
+    COMMON_COMPONENTS,
+    COMMON_COMPONENT_STYLES,
+    COMMON_COMPONENTS_PALETTE,
+    CUSTOM_BUTTON
+};

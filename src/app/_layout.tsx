@@ -1,9 +1,9 @@
-import { Stack } from "expo-router";
 import AppContextProvider from "@/src/components/app-context-provider";
 import OperationsProvider from "@/src/components/operations-provider";
 import ThemeProvider, { useTheme } from "@/src/components/theme-provider";
+import { Stack } from "expo-router";
 import UserMenu from "@/src/components/user-menu";
-import { rootLayout, rootLayoutStyles } from "@/src/styles/app/style";
+import { ROOT_LAYOUT, ROOT_LAYOUT_STYLES } from "@/src/styles/app/style";
 import { BackHandler, ToastAndroid, View } from "react-native";
 import { useEffect, useRef } from "react";
 
@@ -22,15 +22,15 @@ export default function RootLayout() {
 function ThemedRootLayout() {
     const lastTouch = useRef(0);
     const { mode } = useTheme();
-    const navigationTheme = rootLayoutStyles[mode];
+    const { header, headerTint } = ROOT_LAYOUT_STYLES[mode];
     const defaultScreenOptions = {
         headerTitle: "",
         headerShadowVisible: false,
-        headerStyle: navigationTheme.header,
-        headerTintColor: navigationTheme.headerTint.color,
-        headerTitleStyle: { color: navigationTheme.headerTint.color },
+        headerStyle: header,
+        headerTintColor: headerTint.color,
+        headerTitleStyle: headerTint,
         statusBarStyle: mode === "dark" ? ("light" as const) : ("dark" as const),
-        statusBarBackgroundColor: navigationTheme.header.backgroundColor,
+        statusBarBackgroundColor: header.backgroundColor,
         headerRight: () => <UserMenu />
     };
     const screens = [
@@ -57,16 +57,18 @@ function ThemedRootLayout() {
     }, []);
 
     return (
-            <View style={rootLayout.screen}>
-                <Stack>
-                    {screens.map(({ name, options }) => (
+        <View style={ROOT_LAYOUT.screen}>
+            <Stack>
+                {screens.map(({ name, options }) => {
+                    return (
                         <Stack.Screen
                             key={name}
                             name={name}
                             options={{ ...defaultScreenOptions, ...options }}
                         />
-                    ))}
-                </Stack>
-            </View>
+                    );
+                })}
+            </Stack>
+        </View>
     );
 }

@@ -1,13 +1,15 @@
+import type { AppContextValue } from "../types/app-context";
+
 /**
  * Loading state manager
  *
  * @author HattoriHanzo-Ronin
  */
-export default class LoadingUtils {
+export default class LoadingManager {
     private activeOperations = 0;
-    private setIsLoading: (isLoading: boolean) => void;
+    private readonly setIsLoading: AppContextValue["setLoadingState"];
 
-    constructor(setIsLoading: (isLoading: boolean) => void) {
+    constructor(setIsLoading: AppContextValue["setLoadingState"]) {
         this.setIsLoading = setIsLoading;
     }
 

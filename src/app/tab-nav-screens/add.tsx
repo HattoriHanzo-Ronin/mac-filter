@@ -1,7 +1,6 @@
 import { Redirect } from "expo-router";
 import DeviceForm from "@/src/components/device-form";
 import ScreenBackground from "@/src/components/screen-background";
-import type { CreateDeviceRequest } from "@/src/types/devices";
 import type { DeviceFormRequest } from "@/src/types/form";
 import { useAppContext } from "@/src/components/app-context-provider";
 import { useOperationContext } from "@/src/components/operations-provider";
@@ -13,7 +12,11 @@ export default function Add() {
     const { executeApiRequest } = useOperationContext();
 
     async function createDevice(request: DeviceFormRequest): Promise<ApiErrorResponse | undefined> {
-        const result = await executeApiRequest((apiUtils) => apiUtils.createDevice(request as CreateDeviceRequest));
+        if ("id" in request) {
+            throw new Error("Creation requires a device without an identifier");
+        }
+
+        const result = await executeApiRequest((apiClient) => apiClient.createDevice(request));
         if (!result.success) {
             return result;
         }

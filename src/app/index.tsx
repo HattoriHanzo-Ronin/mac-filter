@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { ImageBackground, View } from "react-native";
+import { type GestureResponderEvent, ImageBackground, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../components/custom-button";
 import FormField from "../components/form-field";
@@ -11,7 +11,7 @@ import { FormPasswordInput } from "../components/password-input";
 import { useAppContext } from "../components/app-context-provider";
 import { useOperationContext } from "../components/operations-provider";
 import { useTheme } from "../components/theme-provider";
-import { login, loginPalette, loginStyles } from "@/src/styles/app/style";
+import { LOGIN, LOGIN_PALETTE, LOGIN_STYLES } from "@/src/styles/app/style";
 import type { LoginRequest } from "../types/auth";
 import type { ValidationErrors } from "../types/ui";
 import UiUtils from "../utils/ui-utils";
@@ -22,8 +22,8 @@ export default function Index() {
     const { isAuthenticated, isLoading } = useAppContext();
     const { authUtils, loadingUtils } = useOperationContext();
     const { mode } = useTheme();
-    const theme = loginStyles[mode];
-    const palette = loginPalette[mode];
+    const theme = LOGIN_STYLES[mode];
+    const palette = LOGIN_PALETTE[mode];
     const [validationErrors, setValidationErrors] = useState<ValidationErrors<LoginRequest>>({});
     const {
         control,
@@ -32,13 +32,9 @@ export default function Index() {
     } = useForm<LoginRequest>({ defaultValues: DEFAULT_VALUES, mode: "onChange" });
     const isSubmitDisabled = isLoading || isSubmitting;
 
-    async function submitLogin(values: LoginRequest): Promise<void> {
-        const validationDetails = await loadingUtils.run(() =>
-            authUtils.login({ username: values.username.trim(), password: values.password })
-        );
-        setValidationErrors(
-            validationDetails ? UiUtils.mapValidationErrors<LoginRequest>(validationDetails) : {}
-        );
+    async function submitLogin({ username, password }: LoginRequest): Promise<void> {
+        const validationDetails = await loadingUtils.run(() => authUtils.login({ username: username.trim(), password }));
+        setValidationErrors(validationDetails ? UiUtils.mapValidationErrors<LoginRequest>(validationDetails) : {});
     }
 
     useEffect(() => {
@@ -49,17 +45,19 @@ export default function Index() {
         return <Redirect href="/tab-nav-screens" />;
     }
 
+    const { background, safeArea, form, inputContainer, input } = LOGIN;
+
     return (
         <ImageBackground
             imageStyle={theme.backgroundImage}
             resizeMode="cover"
             source={require("@/assets/images/background.jpg")}
-            style={[login.background, theme.background]}
+            style={[background, theme.background]}
         >
-            <SafeAreaView style={login.safeArea}>
-                <View style={login.form}>
+            <SafeAreaView style={safeArea}>
+                <View style={form}>
                     <FormField label="Usuario" labelStyle={theme.label} errors={validationErrors.username}>
-                        <View style={[login.inputContainer, theme.inputContainer]}>
+                        <View style={[inputContainer, theme.inputContainer]}>
                             <Ionicons color={palette.icon} name="person-outline" size={20} />
                             <FormTextInput
                                 accessibilityLabel="Usuario"
@@ -71,7 +69,7 @@ export default function Index() {
                                 onValueChange={() => UiUtils.clearValidationError(setValidationErrors, "username")}
                                 placeholder=""
                                 placeholderTextColor={palette.placeholder}
-                                style={[login.input, theme.input]}
+                                style={[input, theme.input]}
                             />
                         </View>
                     </FormField>
@@ -80,11 +78,11 @@ export default function Index() {
                             accessibilityLabel="Contraseña"
                             autoCapitalize="none"
                             autoComplete="password"
-                            containerStyle={[login.inputContainer, theme.inputContainer]}
+                            containerStyle={[inputContainer, theme.inputContainer]}
                             control={control}
                             editable={!isLoading}
                             iconColor={palette.icon}
-                            inputStyle={[login.input, theme.input]}
+                            inputStyle={[input, theme.input]}
                             leftIcon="lock-closed-outline"
                             name="password"
                             onSubmitEditing={() => void handleSubmit(submitLogin)()}
@@ -98,7 +96,7 @@ export default function Index() {
                         disabled={isSubmitDisabled}
                         label="Entrar"
                         loading={isLoading || isSubmitting}
-                        onPress={handleSubmit(submitLogin)}
+                        onPress={(event?: GestureResponderEvent) => void handleSubmit(submitLogin)(event)}
                     />
                 </View>
             </SafeAreaView>

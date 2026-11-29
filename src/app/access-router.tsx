@@ -3,7 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
-import { accessRouter, accessRouterPalette, accessRouterStyles } from "@/src/styles/app/style";
+import { ACCESS_ROUTER, ACCESS_ROUTER_PALETTE, ACCESS_ROUTER_STYLES } from "@/src/styles/app/style";
 import ScreenBackground from "@/src/components/screen-background";
 import { useTheme } from "@/src/components/theme-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,8 +15,8 @@ export default function AccessRouter() {
     const { lastDevice } = useAppContext();
     const { executeApiRequest } = useOperationContext();
     const { mode } = useTheme();
-    const theme = accessRouterStyles[mode];
-    const palette = accessRouterPalette[mode];
+    const theme = ACCESS_ROUTER_STYLES[mode];
+    const { icon } = ACCESS_ROUTER_PALETTE[mode];
     const sessionId = useRef<string | null>(null);
     const [url, setUrl] = useState<string | null>(null);
     const routerId = lastDevice?.type === "ROUTER" ? lastDevice.id : undefined;
@@ -24,7 +24,7 @@ export default function AccessRouter() {
     const navigate = useCallback(async (action: RouterCpanelNavigationAction): Promise<void> => {
         const currentSessionId = sessionId.current;
         if (currentSessionId) {
-            const result = await executeApiRequest((apiUtils) => apiUtils.navigateRouterCpanelSession(currentSessionId, action));
+            const result = await executeApiRequest((apiClient) => apiClient.navigateRouterCpanelSession(currentSessionId, action));
             if (!result.success) {
                 router.replace("/");
             }
@@ -36,31 +36,31 @@ export default function AccessRouter() {
             return undefined;
         }
 
-        const activeRouterId = routerId;
         let isActive = true;
-        async function createSession(): Promise<void> {
-            const result = await executeApiRequest((apiUtils) => apiUtils.createRouterCpanelSession(activeRouterId, mode));
+        async function createSession(id: string): Promise<void> {
+            const result = await executeApiRequest((apiClient) => apiClient.createRouterCpanelSession(id, mode));
             if (!result.success) {
                 router.replace("/");
                 return;
             }
 
+            const { id: newSessionId, url } = result.data;
             if (!isActive) {
-                void executeApiRequest((apiUtils) => apiUtils.closeRouterCpanelSession(result.data.id), true);
+                void executeApiRequest((apiClient) => apiClient.closeRouterCpanelSession(newSessionId), true);
                 return;
             }
 
-            sessionId.current = result.data.id;
-            setUrl(result.data.url);
+            sessionId.current = newSessionId;
+            setUrl(url);
         }
 
-        void createSession();
+        void createSession(routerId);
         return () => {
             isActive = false;
             const currentSessionId = sessionId.current;
             sessionId.current = null;
             if (currentSessionId) {
-                void executeApiRequest((apiUtils) => apiUtils.closeRouterCpanelSession(currentSessionId), true);
+                void executeApiRequest((apiClient) => apiClient.closeRouterCpanelSession(currentSessionId), true);
             }
         };
     }, [executeApiRequest, mode, routerId]);
@@ -69,18 +69,20 @@ export default function AccessRouter() {
         return <Redirect href="/tab-nav-screens" />;
     }
 
+    const { screen, webViewContainer, actions, action: baseAction } = ACCESS_ROUTER;
+
     return (
         <ScreenBackground>
-            <SafeAreaView edges={["bottom", "left", "right"]} style={[accessRouter.screen, theme.screen]}>
-                <View style={[accessRouter.webViewContainer, theme.webViewContainer]}>
+            <SafeAreaView edges={["bottom", "left", "right"]} style={[screen, theme.screen]}>
+                <View style={[webViewContainer, theme.webViewContainer]}>
                     {url && <WebView domStorageEnabled javaScriptEnabled source={{ uri: url }} />}
                 </View>
-                <View style={accessRouter.actions}>
-                    <Pressable accessibilityLabel="Volver en el panel" disabled={!url} hitSlop={8} style={accessRouter.action} onPress={() => void navigate("back")}>
-                        <Ionicons color={palette.icon} name="arrow-back-outline" size={22} />
+                <View style={actions}>
+                    <Pressable accessibilityLabel="Volver en el panel" disabled={!url} hitSlop={8} style={baseAction} onPress={() => void navigate("back")}>
+                        <Ionicons color={icon} name="arrow-back-outline" size={22} />
                     </Pressable>
-                    <Pressable accessibilityLabel="Recargar panel" disabled={!url} hitSlop={8} style={accessRouter.action} onPress={() => void navigate("reload")}>
-                        <Ionicons color={palette.icon} name="refresh-outline" size={22} />
+                    <Pressable accessibilityLabel="Recargar panel" disabled={!url} hitSlop={8} style={baseAction} onPress={() => void navigate("reload")}>
+                        <Ionicons color={icon} name="refresh-outline" size={22} />
                     </Pressable>
                 </View>
             </SafeAreaView>

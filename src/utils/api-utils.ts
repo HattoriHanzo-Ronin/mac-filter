@@ -40,6 +40,7 @@ export default class ApiClient {
     private readonly socketReconnectListeners = new Set<() => void>();
     private socketSessionRequest: Promise<ApiResponse<void>> | null = null;
     private isSocketSessionSuspended = true;
+    private socketGeneration = 0;
 
     constructor(
         apiUrl: ApiClientDependencies["apiUrl"],
@@ -51,6 +52,7 @@ export default class ApiClient {
 
     /** Creates or renews the socket session */
     async refreshSocketSession(): Promise<ApiResponse<void>> {
+        this.isSocketSessionSuspended = false;
         if (this.socketSessionRequest) {
             return this.socketSessionRequest;
         }
@@ -64,6 +66,7 @@ export default class ApiClient {
     /** Suspends the socket session */
     suspendSocketSession(): void {
         this.isSocketSessionSuspended = true;
+        this.socketGeneration++;
         this.closeSocket();
     }
 
@@ -369,7 +372,6 @@ export default class ApiClient {
     }
 
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
-        this.isSocketSessionSuspended = false;
         const { socketSession } = this;
         const endpoint = socketSession ? `socket-sessions/${socketSession.id}/refresh` : "socket-sessions";
         const session = await this.executeRequest(async () => {
@@ -396,7 +398,11 @@ export default class ApiClient {
     }
 
     private async openSocket(): Promise<void> {
-        const { socketSession } = this;
+        if (this.isSocketSessionSuspended) {
+            return;
+        }
+
+        const { socketSession, socketGeneration } = this;
         if (!socketSession) {
             throw new Error("Socket session not found");
         }
@@ -411,12 +417,12 @@ export default class ApiClient {
         }
 
         const accessToken = await this.dependencies.storage.get<string>(STORAGE_KEYS.ACCESS_TOKEN);
-        if (!accessToken) {
-            throw new Error("Access token not found");
+        if (this.isSocketSessionSuspended || this.socketGeneration !== socketGeneration || this.socketSession !== socketSession) {
+            return;
         }
 
-        if (this.socketSession !== socketSession || this.isSocketSessionSuspended) {
-            return;
+        if (!accessToken) {
+            throw new Error("Access token not found");
         }
 
         const socket = new WebSocket(this.buildSocketUrl(socketSession.id));
@@ -424,34 +430,43 @@ export default class ApiClient {
         this.socket = socket;
         this.socketConnection = new Promise((resolve, reject) => {
             socket.onopen = () => {
+                if (this.socket !== socket) {
+                    resolve();
+                    return;
+                }
+
                 opened = true;
                 this.socketConnection = null;
                 socket.send(JSON.stringify({ accessToken, entities: ["devices", "whitelist"] }));
                 resolve();
             };
-            socket.onmessage = ({ data }) => this.handleSocketMessage(data);
+            socket.onmessage = ({ data }) => {
+                if (this.socket === socket) {
+                    this.handleSocketMessage(data);
+                }
+            };
             socket.onerror = () => {
+                if (this.socket !== socket) {
+                    resolve();
+                    return;
+                }
+
                 this.socketConnection = null;
                 reject(new Error("WebSocket connection error"));
             };
             socket.onclose = () => {
-                this.socketConnection = null;
-                if (!opened) {
-                    if (this.socket === socket) {
-                        this.socket = null;
-                        reject(new Error("WebSocket closed before opening"));
-                        return;
-                    }
-
-                    reject();
-                    return;
-                }
-
                 if (this.socket !== socket) {
+                    resolve();
                     return;
                 }
 
+                this.socketConnection = null;
                 this.socket = null;
+                if (!opened) {
+                    reject(new Error("WebSocket closed before opening"));
+                    return;
+                }
+
                 if (!this.isSocketSessionSuspended && this.socketSession) {
                     this.socketReconnectListeners.forEach((listener) => listener());
                 }

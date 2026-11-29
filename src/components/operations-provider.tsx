@@ -79,7 +79,7 @@ export default function OperationsProvider(props: PropsWithChildren) {
 
             stopSocketSession();
         });
-        if (AppState.currentState !== "background" && AppState.currentState !== "inactive") {
+        if (AppState.currentState === "active") {
             startSocketSession();
         }
 
@@ -89,7 +89,13 @@ export default function OperationsProvider(props: PropsWithChildren) {
         };
     }, [apiClient, isAuthenticated, refreshSocketSession]);
 
-    useEffect(() => apiClient.addSocketReconnectListener(refreshSocketSession), [apiClient, refreshSocketSession]);
+    useEffect(() => {
+        return apiClient.addSocketReconnectListener(() => {
+            if (isAuthenticated && AppState.currentState === "active") {
+                refreshSocketSession();
+            }
+        });
+    }, [apiClient, isAuthenticated, refreshSocketSession]);
 
     return <OperationContext.Provider value={contextValue}>{props.children}</OperationContext.Provider>;
 }

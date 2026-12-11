@@ -169,6 +169,40 @@ describe("ApiUtils", () => {
         expect(MockWebSocket.instances).toHaveLength(2);
     });
 
+    it("ignores an obsolete socket session response after clearing the session", async () => {
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        let finishRequest: ((response: { data: SocketSession }) => void) | undefined;
+        jest.mocked(axios.post).mockReturnValueOnce(new Promise(resolve => {
+            finishRequest = resolve;
+        })).mockResolvedValueOnce({ data: { ...SOCKET_SESSION, id: "replacement" } });
+
+        const previous = ApiUtils.refreshSocketSession();
+        ApiUtils.clearSocketSession();
+        await ApiUtils.refreshSocketSession();
+        finishRequest?.({ data: SOCKET_SESSION });
+        await previous;
+
+        expect(MockWebSocket.instances.map(({ url }) => url)).toEqual(["wss://api.test/events/replacement"]);
+    });
+
+    it("requests reconnection when sending the initial subscription fails", async () => {
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        jest.mocked(axios.post).mockResolvedValueOnce({ data: SOCKET_SESSION });
+        const reconnect = jest.fn();
+        ApiUtils.addSocketReconnectListener(reconnect);
+        await ApiUtils.refreshSocketSession();
+        const [socket] = MockWebSocket.instances;
+        socket.send.mockImplementationOnce(() => {
+            throw new Error("Connection interrupted");
+        });
+
+        expect(() => socket.onopen?.()).not.toThrow();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(socket.close).toHaveBeenCalled();
+        expect(reconnect).toHaveBeenCalledTimes(1);
+    });
+
     it("clears entity versions with the local socket session", async () => {
         jest.mocked(axios.get).mockResolvedValue({ data: [DEVICE], headers: { "data-version": "12" } });
         await ApiUtils.getDevices();
@@ -322,6 +356,41 @@ describe("ApiUtils", () => {
         jest.mocked(axios.get).mockRejectedValue({ response: { data: error } });
         jest.mocked(isAxiosError).mockReturnValueOnce(true);
         expect(await ApiUtils.getDevices()).toEqual({ success: false, error });
+    });
+
+    it("preserves valid details from a JSON error and drops invalid entries", async () => {
+        const detail = { field: "name", message: "Campo obligatorio" };
+        const data = JSON.stringify({ code: "VALIDATION_FAILED", message: "Datos inválidos", details: [null, detail, { field: 1 }] });
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 422, data } });
+        jest.mocked(isAxiosError).mockReturnValueOnce(true);
+
+        expect(await ApiUtils.getDevices()).toEqual({
+            success: false, error: { code: "VALIDATION_FAILED", message: "Datos inválidos", details: [detail] }
+        });
+    });
+
+    it("rejects a malformed device listing returned with status 200", async () => {
+        jest.mocked(axios.get).mockResolvedValue({ data: "<html>Unavailable</html>", headers: {} });
+
+        expect(await ApiUtils.getDevices()).toEqual({
+            success: false, error: { code: "INVALID_API_RESPONSE", message: "El servidor devolvió una respuesta inválida" }
+        });
+    });
+
+    it("does not accept an outage page as a successful logout", async () => {
+        jest.mocked(axios.delete).mockResolvedValue({ data: "<html>Unavailable</html>" });
+
+        expect(await ApiUtils.logout({ refreshToken: "token" })).toEqual({
+            success: false, error: { code: "INVALID_API_RESPONSE", message: "El servidor devolvió una respuesta inválida" }
+        });
+    });
+
+    it("rejects an incomplete authentication response instead of restoring the session", async () => {
+        jest.mocked(axios.post).mockResolvedValue({ data: { accessToken: "access-token" } });
+
+        expect(await ApiUtils.refreshToken({ refreshToken: "old-token" })).toEqual({
+            success: false, error: { code: "INVALID_API_RESPONSE", message: "El servidor devolvió una respuesta inválida" }
+        });
     });
 
     it.each(["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"])(

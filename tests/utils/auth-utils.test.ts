@@ -1,3 +1,4 @@
+import { waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import axios, { InternalAxiosRequestConfig } from "axios";
 import { ApiValidationErrorDetail } from "../../src/types/api-error";
@@ -27,6 +28,8 @@ describe("AuthUtils", () => {
     const setUser = jest.fn();
     let authUtils: AuthUtils;
     let secureStoreUtils: SecureStoreUtils;
+    const showError = jest.fn();
+    let removeErrorListener: () => void;
 
     const initialAppState = AppState.currentState;
 
@@ -39,10 +42,11 @@ describe("AuthUtils", () => {
         jest.spyOn(secureStoreUtils, "set").mockResolvedValue();
         jest.spyOn(secureStoreUtils, "get").mockResolvedValue(null);
         jest.spyOn(secureStoreUtils, "delete").mockResolvedValue();
-        jest.spyOn(UiUtils, "showMessage").mockImplementation();
+        removeErrorListener = UiUtils.addApiErrorListener(showError);
     });
 
     afterEach(() => {
+        removeErrorListener();
         AppState.currentState = initialAppState;
         jest.restoreAllMocks();
     });
@@ -63,7 +67,7 @@ describe("AuthUtils", () => {
         await expect(authUtils.loginResult(CREDENTIALS)).resolves.toEqual({ success: false });
         expect(setUser).not.toHaveBeenCalled();
         expect(setIsAuthenticated).not.toHaveBeenCalled();
-        expect(UiUtils.showMessage).toHaveBeenCalledWith("Credenciales incorrectas");
+        expect(showError).toHaveBeenCalledWith({ code: "INVALID_CREDENTIALS", message: "Credenciales incorrectas" });
     });
 
     it("returns validation details without displaying a message", async () => {
@@ -72,7 +76,7 @@ describe("AuthUtils", () => {
             error: { code: "VALIDATION_FAILED", message: "Validación fallida", details: VALIDATION_DETAILS }
         });
         expect(await authUtils.login(CREDENTIALS)).toEqual(VALIDATION_DETAILS);
-        expect(UiUtils.showMessage).not.toHaveBeenCalled();
+        expect(showError).not.toHaveBeenCalled();
     });
 
     it("replaces the refresh token and updates the user after a successful refresh", async () => {
@@ -103,7 +107,7 @@ describe("AuthUtils", () => {
         expect(secureStoreUtils.delete).toHaveBeenCalledWith("refreshToken");
         expect(setUser).toHaveBeenCalledWith(null);
         expect(setIsAuthenticated).toHaveBeenCalledWith(false);
-        expect(UiUtils.showMessage).not.toHaveBeenCalled();
+        expect(showError).not.toHaveBeenCalled();
     });
 
     it("keeps the refresh token after a network error", async () => {
@@ -150,6 +154,29 @@ describe("AuthUtils", () => {
         expect(setIsAuthenticated).not.toHaveBeenCalledWith(true);
     });
 
+    it("clears saved tokens after a pending refresh write finishes during logout", async () => {
+        let finishWrite: (() => void) | undefined;
+        jest.mocked(secureStoreUtils.set).mockReturnValueOnce(new Promise(resolve => {
+            finishWrite = resolve;
+        }));
+        jest.mocked(secureStoreUtils.get).mockResolvedValue(STORED_REFRESH_TOKEN);
+        jest.spyOn(ApiUtils, "refreshToken").mockResolvedValue({ success: true, data: LOGIN_RESPONSE });
+        jest.spyOn(ApiUtils, "logout").mockResolvedValue({ success: true, data: undefined });
+
+        const refresh = authUtils.restoreSession();
+        await waitFor(() => expect(secureStoreUtils.set).toHaveBeenCalled());
+        const logout = authUtils.logout();
+        await waitFor(() => expect(setIsAuthenticated).toHaveBeenCalledWith(false));
+        expect(secureStoreUtils.delete).not.toHaveBeenCalled();
+        finishWrite?.();
+
+        await expect(refresh).resolves.toBe(false);
+        await logout;
+        expect(secureStoreUtils.delete).toHaveBeenCalledWith("accessToken");
+        expect(secureStoreUtils.delete).toHaveBeenCalledWith("refreshToken");
+        expect(setIsAuthenticated).not.toHaveBeenCalledWith(true);
+    });
+
     it("deletes the refresh token and clears the session after logout", async () => {
         jest.spyOn(secureStoreUtils, "get").mockResolvedValue(STORED_REFRESH_TOKEN);
         jest.spyOn(ApiUtils, "logout").mockResolvedValue({ success: true, data: undefined });
@@ -170,7 +197,7 @@ describe("AuthUtils", () => {
         expect(secureStoreUtils.delete).not.toHaveBeenCalled();
         expect(setUser).not.toHaveBeenCalled();
         expect(setIsAuthenticated).not.toHaveBeenCalled();
-        expect(UiUtils.showMessage).toHaveBeenCalledWith("Error de red");
+        expect(showError).toHaveBeenCalledWith({ code: "NETWORK_ERROR", message: "Error de red" });
     });
 
     it("restores the access token and retries logout when it expires", async () => {

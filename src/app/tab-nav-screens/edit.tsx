@@ -16,7 +16,7 @@ export default function Edit() {
             throw new Error("Updating a device requires an identifier");
         }
 
-        const result = await executeApiRequest((apiClient) => apiClient.updateDevice(request));
+        const result = await executeApiRequest((apiClient) => apiClient.updateDevice(request), { showValidationError: false });
         if (!result.success) {
             return result;
         }

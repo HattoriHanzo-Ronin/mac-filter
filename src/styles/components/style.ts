@@ -57,6 +57,12 @@ const LOADING_WINDOW_STYLES = {
     light: createLoadingWindowStyles(LIGHT_THEME, "light")
 };
 
+const API_ERROR_DIALOG = StyleSheet.create({
+    window: { width: "100%", maxWidth: 480, maxHeight: "80%" },
+    scroll: { alignSelf: "stretch", flexGrow: 0 },
+    message: { fontSize: 16, lineHeight: 23 }
+});
+
 const PASSWORD_INPUT = StyleSheet.create({
     container: { flexDirection: "row", alignItems: "center", gap: 12 },
     input: { flex: 1 }
@@ -180,6 +186,7 @@ export {
     DEVICE_FORM_PALETTE,
     LOADING_WINDOW,
     LOADING_WINDOW_STYLES,
+    API_ERROR_DIALOG,
     PASSWORD_INPUT,
     FORM_FIELD,
     VALIDATION_MESSAGES,

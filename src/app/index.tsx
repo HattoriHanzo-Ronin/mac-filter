@@ -36,7 +36,8 @@ export default function Index() {
                 setCanOpenDevices(true);
             }
 
-            setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
+            const code = result.success ? undefined : result.error?.code;
+            setCanRetrySession(code === "NETWORK_ERROR" || code === "INVALID_API_RESPONSE" || code === "AUTH_STORAGE_ERROR");
         });
     }, [authUtils]);
 

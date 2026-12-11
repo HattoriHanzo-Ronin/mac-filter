@@ -1,7 +1,7 @@
 import DevicePicker from "@/src/components/device-picker";
 import DeviceSearchInput from "@/src/components/device-search-input";
 import { Redirect } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppContext } from "../components/app-context-provider";
@@ -21,10 +21,12 @@ export default function MacFilter() {
     const theme = MAC_FILTER_STYLES[mode];
     const routerId = lastDevice?.id;
     const safeBottom = useSafeAreaInsets().bottom + 12;
+    const requestVersion = useRef<number>(0);
     const [showAllowed, setShowAllowed] = useState<boolean>(true);
     const [devices, setDevices] = useState<Device[]>([]);
     const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
     const [selectedDevice, setSelectedDevice] = useState<Device | undefined>(undefined);
+    const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
     const [connectionTypeIndex, setConnectionTypeIndex] = useState<number>(0);
     const deviceProperties = selectedDevice
         ? UiUtils.mapDeviceProperties(selectedDevice).filter(({ key }) => key === "name" || key === "connection_type" || key === "mac")
@@ -34,20 +36,42 @@ export default function MacFilter() {
         setSelectedDeviceId(device?.id ?? "");
         setConnectionTypeIndex(0);
     }, []);
-    const loadDevices = useCallback(async (): Promise<void> => {
+    const loadDevices = useCallback(async (isBackground = false): Promise<void> => {
         if (!routerId) {
             return;
         }
 
+        const request = ++requestVersion.current;
         const result = await executeApiRequest((apiClient) => {
             return showAllowed ? apiClient.getAllowedDevices(routerId) : apiClient.getNotAllowedDevices(routerId);
-        });
+        }, { isBackground, showError: true });
+        if (request !== requestVersion.current) {
+            return;
+        }
+
         if (result.success) {
             const { data } = result;
             setDevices(data);
             selectDevice(data[0]);
+            return;
+        }
+
+        if (result.error.code === "NETWORK_ERROR" || result.error.code === "INVALID_API_RESPONSE") {
+            setDevices([]);
+            selectDevice();
         }
     }, [executeApiRequest, routerId, selectDevice, showAllowed]);
+
+    function showDeviceGroup(allowed: boolean): void {
+        if (allowed === showAllowed) {
+            return;
+        }
+
+        requestVersion.current++;
+        setDevices([]);
+        selectDevice();
+        setShowAllowed(allowed);
+    }
 
     async function handleWhitelistPress(): Promise<void> {
         if (!selectedDevice || !routerId) {
@@ -83,12 +107,31 @@ export default function MacFilter() {
         selectDevice(updatedDevices.find(({ id }) => id === updatedId) ?? updatedDevices[0]);
     }
 
+    async function refreshList(): Promise<void> {
+        setIsRefreshing(true);
+        try {
+            await loadDevices();
+        } finally {
+            setIsRefreshing(false);
+        }
+    }
+
     useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
         const timeout = setTimeout(() => void loadDevices(), 0);
         return () => clearTimeout(timeout);
-    }, [loadDevices]);
+    }, [isAuthenticated, loadDevices]);
 
-    useEffect(() => addSocketChangeListener(() => void loadDevices()), [addSocketChangeListener, loadDevices]);
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
+        return addSocketChangeListener(() => void loadDevices(true));
+    }, [addSocketChangeListener, isAuthenticated, loadDevices]);
 
     if (!isAuthenticated) {
         return <Redirect href="/" />;
@@ -123,7 +166,7 @@ export default function MacFilter() {
                     <View style={[segmentedControl, theme.segmentedControl]}>
                         <Pressable
                             disabled={isLoading}
-                            onPress={() => !showAllowed && setShowAllowed(true)}
+                            onPress={() => showDeviceGroup(true)}
                             style={[segment, showAllowed && theme.activeSegment]}
                         >
                             <Text style={[segmentText, theme.segmentText, showAllowed && theme.activeSegmentText]}>
@@ -132,7 +175,7 @@ export default function MacFilter() {
                         </Pressable>
                         <Pressable
                             disabled={isLoading}
-                            onPress={() => showAllowed && setShowAllowed(false)}
+                            onPress={() => showDeviceGroup(false)}
                             style={[segment, !showAllowed && theme.activeSegment]}
                         >
                             <Text style={[segmentText, theme.segmentText, !showAllowed && theme.activeSegmentText]}>
@@ -148,6 +191,8 @@ export default function MacFilter() {
                         contentContainerStyle={[list, listContent]}
                         data={deviceProperties}
                         extraData={connectionTypeIndex}
+                        onRefresh={() => void refreshList()}
+                        refreshing={isRefreshing}
                         initialNumToRender={deviceProperties.length}
                         ListFooterComponent={
                             <View style={listActions}>

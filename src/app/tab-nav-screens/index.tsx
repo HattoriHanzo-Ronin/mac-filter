@@ -5,7 +5,7 @@ import DeviceSearchInput from "@/src/components/device-search-input";
 import type { Device, WifiQrDialogProps } from "@/src/types/devices";
 import UiUtils from "@/src/utils/ui-utils";
 import { Redirect, router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
@@ -60,7 +60,9 @@ export default function Index() {
     const theme = DEVICE_LIST_STYLES[mode];
     const { devices, lastDevice, setDevices, setLastDevice, isAuthenticated, isLoading } = useAppContext();
     const { addSocketChangeListener, executeApiRequest } = useOperationContext();
+    const requestVersion = useRef<number>(0);
     const [deviceId, setDeviceId] = useState<string>("");
+    const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
     const [connectionTypeIndex, setConnectionTypeIndex] = useState<number>(0);
     const [isWifiQrVisible, setIsWifiQrVisible] = useState<boolean>(false);
     const deviceProperties = lastDevice ? UiUtils.mapDeviceProperties(lastDevice) : [];
@@ -69,12 +71,23 @@ export default function Index() {
         setDeviceId(device?.id ?? "");
         setConnectionTypeIndex(0);
     }, [setLastDevice]);
-    const loadDevices = useCallback(async (): Promise<void> => {
-        const result = await executeApiRequest((apiClient) => apiClient.getDevices());
+    const loadDevices = useCallback(async (isBackground = false): Promise<void> => {
+        const request = ++requestVersion.current;
+        const result = await executeApiRequest((apiClient) => apiClient.getDevices(), { isBackground, showError: true });
+        if (request !== requestVersion.current) {
+            return;
+        }
+
         if (result.success) {
             const { data } = result;
             setDevices(data);
             selectDevice(data[0]);
+            return;
+        }
+
+        if (result.error.code === "NETWORK_ERROR" || result.error.code === "INVALID_API_RESPONSE") {
+            setDevices([]);
+            selectDevice();
         }
     }, [executeApiRequest, selectDevice, setDevices]);
 
@@ -93,21 +106,35 @@ export default function Index() {
         }
     }
 
+    async function refreshList(): Promise<void> {
+        setIsRefreshing(true);
+        try {
+            await loadDevices();
+        } finally {
+            setIsRefreshing(false);
+        }
+    }
+
     useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
         const timeout = setTimeout(() => void loadDevices(), 0);
         return () => clearTimeout(timeout);
-    }, [loadDevices]);
+    }, [isAuthenticated, loadDevices]);
 
-    useEffect(
-        () => {
-            return addSocketChangeListener(({ entity }) => {
-                    if (entity === "devices") {
-                        void loadDevices();
-                    }
-                });
-        },
-        [addSocketChangeListener, loadDevices]
-    );
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
+        return addSocketChangeListener(({ entity }) => {
+            if (entity === "devices") {
+                void loadDevices(true);
+            }
+        });
+    }, [addSocketChangeListener, isAuthenticated, loadDevices]);
 
     if (!isAuthenticated) {
         return <Redirect href="/" />;
@@ -148,13 +175,15 @@ export default function Index() {
                         contentContainerStyle={[list, listContent]}
                         data={deviceProperties}
                         extraData={connectionTypeIndex}
+                        onRefresh={() => void refreshList()}
+                        refreshing={isRefreshing}
                         initialNumToRender={deviceProperties.length}
                         ListFooterComponent={
                             <View style={listActions}>
                                 <View style={parentButt}>
                                     <CustomButton
                                         buttonStyle={dangerButton}
-                                        disabled={isLoading}
+                                        disabled={isLoading || !lastDevice}
                                         label="Borrar"
                                         onPress={() => void deleteDevice()}
                                         style={actionButton}

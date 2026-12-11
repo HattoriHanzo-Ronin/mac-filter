@@ -30,14 +30,14 @@ Mac Filter turns that manual process into a shared, repeatable workflow. The dat
 
 | Area | Capabilities |
 | --- | --- |
-| Authentication | JWT authentication, refresh-token session restoration and secure token storage with Expo SecureStore |
+| Authentication | JWT authentication, secure token storage with Expo SecureStore and a retry action for connection failures during session restoration |
 | Device inventory | Create, list, update and delete network devices with one or more interfaces |
 | Router management | Store router details, open its administration interface and manage MAC-filter rules |
 | MAC filtering | Search devices by name or MAC and move interfaces between allowed and blocked lists |
-| Data synchronization | WebSocket notifications refresh changed resources while local versions ignore updates produced by the current client |
+| Data synchronization | Version-based WebSocket notifications, automatic reconnection in the foreground and pull-to-refresh for device and MAC-filter lists |
 | Wi-Fi sharing | Generate a password QR code locally and copy its value without sending it to a third party |
 | Interface | Reusable form controls, responsive layouts, loading states and full light/dark theme support |
-| Error handling | Normalized API responses, network feedback and field-level server validation errors |
+| Error handling | Normalized API responses, scrollable error dialogs and field-level server validation |
 
 ## Screenshots
 
@@ -93,15 +93,15 @@ The application separates HTTP transport, session management, persistence and Re
 flowchart TD
     UI[Screens and components] --> Context[AppContext]
     UI --> Operations[OperationsProvider]
-    Operations --> Auth[AuthUtils]
-    Operations --> API[ApiUtils]
+    Operations --> Auth[AuthManager]
+    Operations --> API[ApiClient]
     Auth --> API
     Auth --> Storage[Storage abstraction]
     Storage --> Secure[Expo SecureStore]
     API --> Backend[REST API]
     API --> Socket[WebSocket notifications]
     Socket --> Backend
-    UI --> Loading[LoadingUtils]
+    Operations --> Loading[LoadingManager]
     UI --> Feedback[UiUtils]
 ```
 
@@ -109,11 +109,11 @@ flowchart TD
 | --- | --- |
 | Screens and components | Render state, collect input and map validation errors to controls |
 | AppContext | Hold authenticated user, loading state and selected-device state |
-| OperationsProvider | Provide API operations, authentication, loading management and socket lifecycle to the UI |
-| AuthUtils | Coordinate login, refresh, logout, persistence and the authorization interceptor |
-| ApiUtils | Encapsulate Axios and normalize successful responses, API errors and network failures |
+| OperationsProvider | Run API operations and manage authentication, loading, error dialogs and socket recovery |
+| AuthManager | Coordinate login, refresh, logout, token persistence and the authorization interceptor |
+| ApiClient | Encapsulate Axios, validate response bodies and normalize API and connection errors |
 | Storage | Hide persistence details behind a small interface implemented with SecureStore |
-| LoadingUtils | Wrap asynchronous work and guarantee that loading state is reset |
+| LoadingManager | Track overlapping operations and reset loading state |
 | UiUtils | Present general feedback and visual transformations |
 
 The API remains the authority for permissions, security and business rules. The app maps server validation errors to the relevant fields instead of duplicating backend rules in the client.
@@ -123,28 +123,38 @@ The API remains the authority for permissions, security and business rules. The 
 ```mermaid
 sequenceDiagram
     participant App
-    participant Auth as AuthUtils
+    participant Auth as AuthManager
     participant Store as SecureStore
     participant API
 
-    App->>Auth: restoreSession()
+    App->>Auth: restoreSessionResult()
     Auth->>Store: Read refresh token
-    alt Token available and valid
+    alt Saved refresh token exists
         Auth->>API: POST /auth/refresh
-        API-->>Auth: User and rotated tokens
-        Auth->>Store: Persist refresh token
-        Auth-->>App: Install access token and restore session
-    else Missing or invalid token
-        Auth->>Store: Clear persisted token
-        Auth-->>App: Continue unauthenticated
+        alt Refresh succeeds
+            API-->>Auth: User and rotated tokens
+            Auth->>Store: Persist both tokens
+            Auth-->>App: Install access token and restore session
+        else Connection or response failure
+            Auth-->>App: Keep saved session and offer a retry
+        else Invalid token
+            Auth->>Store: Clear saved tokens
+            Auth-->>App: Require manual login
+        end
+    else No refresh token
+        Auth-->>App: Require manual login
     end
 ```
 
-Only the refresh token is persisted. The access token belongs to the active session and is attached through a single Axios interceptor, which is replaced after authentication and removed when the session is cleared.
+The access and refresh tokens are stored in SecureStore. The Axios interceptor attaches the current access token and is replaced after successful authentication. Concurrent requests share a token refresh. A request rejected with `INVALID_TOKEN` can be retried once after refresh. A successful logout clears the local session and removes the tokens, including when a refresh write is still pending. The login screen opens the device workspace after a successful refresh or manual login.
 
 ### Socket lifecycle
 
-While the application is active, `OperationsProvider` renews the socket session every ten minutes. `ApiUtils` opens a single WebSocket connection and sends the access token plus the subscribed entities once. Later messages only notify resource versions: matching local versions are ignored, while different versions trigger a regular HTTP refresh. The connection is suspended in the background and renewed after unexpected closures.
+While the application is active, `OperationsProvider` renews the socket session every ten minutes and schedules a retry after an unexpected disconnect or a temporary API failure. `ApiClient` sends the access token and subscribes to device and whitelist notifications when the WebSocket opens. Notifications with a different version trigger an HTTP refresh. Moving the app to the background suspends the connection and cancels pending retries.
+
+### Connection failures
+
+API requests in the app have a ten-second timeout. Connection errors and malformed responses are reported through the normalized API contract. General errors can be read in a scrollable dialog, and form validation can be shown below the corresponding fields. If a list request fails because the API is unreachable or returns malformed data, the list clears stale data and can be reloaded with pull-to-refresh. The router panel offers a retry that creates a new administration session when opening or navigating the panel fails.
 
 ## Tech Stack
 
@@ -198,6 +208,8 @@ src/
 │       ├── index.tsx
 │       └── edit.tsx
 ├── components/
+│   ├── api-error-dialog.tsx
+│   ├── operations-provider.tsx
 │   └── user-menu.tsx
 ├── styles/
 │   ├── app/
@@ -215,13 +227,13 @@ src/
     └── ui-utils.ts
 ```
 
-Route files live under `app`; components, including route-specific visual components, live under `components`; and styles mirror the application areas they belong to. Shared infrastructure is grouped by responsibility instead of being mixed into screens or split into speculative layers.
+Route screens live under `src/app` and can own their state, effects and screen-specific components. Shared components live under `src/components`. Static styles are organized by application area under `src/styles`. See [the project conventions](ai-context.md) for declaration order and review practices.
 
 ## Key Decisions
 
 - **Normalized API contract:** consumers work with a discriminated `ApiResponse<T>` instead of Axios-specific response and error types.
-- **Centralized session ownership:** `AuthUtils` owns token persistence, interceptor replacement and authentication state transitions.
-- **Secure persistence:** refresh tokens are stored through a generic storage interface backed by Expo SecureStore.
+- **Centralized session ownership.** `AuthManager` owns token persistence, interceptor replacement and authentication state transitions.
+- **Secure persistence.** Access and refresh tokens are stored through a generic storage interface backed by Expo SecureStore.
 - **Backend-led validation:** server errors are mapped to form fields while definitive validation and business rules remain in the API.
 - **Version-based socket synchronization:** notifications compare server and local versions before refreshing changed resources through their regular HTTP endpoints.
 - **Local QR generation:** Wi-Fi credentials are encoded on-device and are not sent to an external QR service.

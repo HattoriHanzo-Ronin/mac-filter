@@ -1,44 +1,50 @@
-import axios from "axios";
+import { create, type AxiosInstance } from "axios";
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useState } from "react";
 import { AppState } from "react-native";
-import API_URL from "../constants/config";
+import API_URL, { API_REQUEST_TIMEOUT_MS } from "../constants/config";
+import type { ApiError } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
-import type { OperationContextValue } from "../types/operation-context";
+import type { ApiRequestOptions, OperationContextValue } from "../types/operation-context";
 import type { SocketNotification } from "../types/socket-session";
 import ApiClient from "../utils/api-utils";
 import AuthManager from "../utils/auth-utils";
 import LoadingManager from "../utils/loading-utils";
 import SecureStore from "../utils/storage/impl/secure-store";
 import UiUtils from "../utils/ui-utils";
+import ApiErrorDialog from "./api-error-dialog";
 import { useAppContext } from "./app-context-provider";
 
 const OperationContext = createContext<OperationContextValue | undefined>(undefined);
 const SOCKET_SESSION_REFRESH_INTERVAL = 600000;
+const SOCKET_RECONNECT_DELAY_MS = 5000;
 
 export function useOperationContext(): OperationContextValue {
     return useContext(OperationContext)!;
 }
 
 export default function OperationsProvider(props: PropsWithChildren) {
-    const { isAuthenticated, setIsAuthenticated, setLoadingState, setUser } = useAppContext();
+    const { isAuthenticated, isLoading, setIsAuthenticated, setLoadingState, setUser } = useAppContext();
     const [storage] = useState<SecureStore>(() => new SecureStore());
-    const [apiClient] = useState<ApiClient>(() => new ApiClient(API_URL, storage, axios));
-    const [authUtils] = useState<AuthManager>(() => new AuthManager(setIsAuthenticated, setUser, apiClient, storage, axios));
+    const [httpClient] = useState<AxiosInstance>(() => create({ timeout: API_REQUEST_TIMEOUT_MS }));
+    const [apiClient] = useState<ApiClient>(() => new ApiClient(API_URL, storage, httpClient));
+    const [authUtils] = useState<AuthManager>(() => new AuthManager(setIsAuthenticated, setUser, apiClient, storage, httpClient));
     const [loadingUtils] = useState<LoadingManager>(() => new LoadingManager(setLoadingState));
+    const [apiError, setApiError] = useState<ApiError | null>(null);
     const addSocketChangeListener = useCallback(
         (listener: (notification: SocketNotification) => void): (() => void) => apiClient.addSocketChangeListener(listener),
         [apiClient]
     );
     const executeApiRequest = useCallback(async function executeApiRequest<T>(
         request: (apiClient: ApiClient) => Promise<ApiResponse<T>>,
-        isBackground = false
+        options: boolean | ApiRequestOptions = {}
     ): Promise<ApiResponse<T>> {
+        const { isBackground = false, showError = !isBackground, showValidationError = true } = typeof options === "boolean" ? { isBackground: options } : options;
         const executeRequest = async (): Promise<ApiResponse<T>> => {
             const { revision } = authUtils;
             let result = await request(apiClient);
             if (!result.success && result.error.code === "INVALID_TOKEN") {
-                const restored = await authUtils.restoreSessionResult(revision);
-                if (!restored.success && restored.error?.code === "NETWORK_ERROR") {
+                const restored = await authUtils.restoreSessionResult({ requestRevision: revision, showError });
+                if (!restored.success && restored.error && restored.error.code !== "VALIDATION_FAILED") {
                     return { success: false, error: restored.error };
                 }
 
@@ -47,37 +53,80 @@ export default function OperationsProvider(props: PropsWithChildren) {
                 }
             }
 
-            if (!result.success && !isBackground) {
-                UiUtils.showApiError(result.error);
+            if (!result.success && showError) {
+                const { error } = result;
+                if (showValidationError || error.code !== "VALIDATION_FAILED" || !error.details?.some(({ field }) => field)) {
+                    UiUtils.showApiError(error);
+                }
             }
 
             return result;
         };
         return isBackground ? executeRequest() : loadingUtils.run(executeRequest);
     }, [apiClient, authUtils, loadingUtils]);
-    const refreshSocketSession = useCallback((): void => {
-        void executeApiRequest((apiClient) => apiClient.refreshSocketSession(), true);
-    }, [executeApiRequest]);
     const contextValue: OperationContextValue = { addSocketChangeListener, authUtils, loadingUtils, executeApiRequest };
 
     useEffect(() => {
-        let refreshInterval: ReturnType<typeof setInterval> | null = null;
-        const stopSocketSession = (): void => {
-            if (refreshInterval) {
-                clearInterval(refreshInterval);
-                refreshInterval = null;
+        const removeListener = UiUtils.addApiErrorListener(setApiError);
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state !== "active") {
+                setApiError(null);
             }
-
-            apiClient.suspendSocketSession();
+        });
+        return () => {
+            removeListener();
+            subscription.remove();
         };
-        const startSocketSession = (): void => {
-            if (!isAuthenticated || refreshInterval) {
+    }, []);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
+        let refreshInterval: ReturnType<typeof setInterval> | undefined;
+        let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
+
+        function scheduleReconnect(): void {
+            if (refreshInterval !== undefined && reconnectTimeout === undefined) {
+                reconnectTimeout = setTimeout(() => {
+                    reconnectTimeout = undefined;
+                    void refreshSocketSession();
+                }, SOCKET_RECONNECT_DELAY_MS);
+            }
+        }
+
+        async function refreshSocketSession(): Promise<void> {
+            const result = await executeApiRequest((client) => {
+                if (refreshInterval === undefined) {
+                    return Promise.resolve({ success: true, data: undefined });
+                }
+
+                return client.refreshSocketSession();
+            }, true);
+            if (!result.success && (result.error.code === "NETWORK_ERROR" || result.error.code === "INVALID_API_RESPONSE")) {
+                scheduleReconnect();
+            }
+        }
+
+        function stopSocketSession(): void {
+            clearInterval(refreshInterval);
+            clearTimeout(reconnectTimeout);
+            refreshInterval = undefined;
+            reconnectTimeout = undefined;
+            apiClient.suspendSocketSession();
+        }
+
+        function startSocketSession(): void {
+            if (refreshInterval !== undefined) {
                 return;
             }
 
-            refreshSocketSession();
-            refreshInterval = setInterval(refreshSocketSession, SOCKET_SESSION_REFRESH_INTERVAL);
-        };
+            refreshInterval = setInterval(() => void refreshSocketSession(), SOCKET_SESSION_REFRESH_INTERVAL);
+            void refreshSocketSession();
+        }
+
+        const removeReconnectListener = apiClient.addSocketReconnectListener(scheduleReconnect);
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") {
                 startSocketSession();
@@ -91,18 +140,16 @@ export default function OperationsProvider(props: PropsWithChildren) {
         }
 
         return () => {
+            removeReconnectListener();
             subscription.remove();
             stopSocketSession();
         };
-    }, [apiClient, isAuthenticated, refreshSocketSession]);
+    }, [apiClient, executeApiRequest, isAuthenticated]);
 
-    useEffect(() => {
-        return apiClient.addSocketReconnectListener(() => {
-            if (isAuthenticated && AppState.currentState === "active") {
-                refreshSocketSession();
-            }
-        });
-    }, [apiClient, isAuthenticated, refreshSocketSession]);
-
-    return <OperationContext.Provider value={contextValue}>{props.children}</OperationContext.Provider>;
+    return (
+        <OperationContext.Provider value={contextValue}>
+            {props.children}
+            {apiError && !isLoading && <ApiErrorDialog error={apiError} onClose={() => setApiError(null)} />}
+        </OperationContext.Provider>
+    );
 }

@@ -1,6 +1,6 @@
 import type { LoginRequest, LoginResponse, LogoutRequest, RefreshTokenRequest, RefreshTokenResponse } from "../types/auth";
 import axios, { AxiosError, isAxiosError } from "axios";
-import type { ApiError } from "../types/api-error";
+import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
 import type { ApiClientDependencies } from "../types/operation-context";
 import type {
@@ -48,6 +48,7 @@ export default class ApiClient {
     private socketSessionRequest: Promise<ApiResponse<void>> | null = null;
     private isSocketSessionSuspended = true;
     private socketGeneration = 0;
+    private socketSessionGeneration = 0;
 
     constructor(
         apiUrl: ApiClientDependencies["apiUrl"],
@@ -64,10 +65,13 @@ export default class ApiClient {
             return this.socketSessionRequest;
         }
 
-        this.socketSessionRequest = this.executeSocketSessionRefresh().finally(() => {
-            this.socketSessionRequest = null;
+        const request = this.executeSocketSessionRefresh().finally(() => {
+            if (this.socketSessionRequest === request) {
+                this.socketSessionRequest = null;
+            }
         });
-        return this.socketSessionRequest;
+        this.socketSessionRequest = request;
+        return request;
     }
 
     /** Suspends the socket session */
@@ -80,9 +84,7 @@ export default class ApiClient {
     /** Closes the current socket session */
     async closeSocketSession(): Promise<void> {
         const { socketSession } = this;
-        this.suspendSocketSession();
-        this.socketSession = null;
-        this.clearVersions();
+        this.clearSocketSession();
         if (!socketSession) {
             return;
         }
@@ -96,6 +98,8 @@ export default class ApiClient {
     /** Clears the local socket state */
     clearSocketSession(): void {
         this.suspendSocketSession();
+        this.socketSessionGeneration++;
+        this.socketSessionRequest = null;
         this.socketSession = null;
         this.clearVersions();
     }
@@ -123,6 +127,7 @@ export default class ApiClient {
             const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
                 timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
             });
+            this.validateResponse(this.isAuthResponse(data));
             return data;
         });
     }
@@ -138,6 +143,7 @@ export default class ApiClient {
             const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
                 timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
             });
+            this.validateResponse(this.isAuthResponse(data));
             return data;
         });
     }
@@ -149,7 +155,8 @@ export default class ApiClient {
      */
     async logout(request: LogoutRequest): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await this.dependencies.httpClient.delete<void>(this.buildUrl("auth"), { data: request });
+            const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl("auth"), { data: request });
+            this.validateEmptyResponse(data);
         });
     }
 
@@ -162,6 +169,7 @@ export default class ApiClient {
     async updateUsername(request: UpdateUsernameRequest): Promise<ApiResponse<UpdateUsernameResponse>> {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), request);
+            this.validateResponse(this.isRecord(data) && typeof data.username === "string");
             return data;
         });
     }
@@ -173,7 +181,8 @@ export default class ApiClient {
      */
     async updatePassword(request: UpdatePasswordRequest): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await this.dependencies.httpClient.patch<void>(this.buildUrl("users/password"), request);
+            const { data } = await this.dependencies.httpClient.patch<unknown>(this.buildUrl("users/password"), request);
+            this.validateEmptyResponse(data);
         });
     }
 
@@ -185,7 +194,8 @@ export default class ApiClient {
     async getDevices(): Promise<ApiResponse<GetDevicesResponse>> {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetDevicesResponse>(this.buildUrl("devices"));
-            this.devicesVersion = String(headers["data-version"]);
+            this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
+            this.devicesVersion = this.readVersion(headers?.["data-version"]);
             return data;
         });
     }
@@ -199,8 +209,9 @@ export default class ApiClient {
     async getAllowedDevices(id: string): Promise<ApiResponse<GetAllowedDevicesResponse>> {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetAllowedDevicesResponse>(this.buildUrl(`devices/allowed/${id}`));
-            this.devicesVersion = String(headers["devices-version"]);
-            this.whitelistVersion = String(headers["whitelist-version"]);
+            this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
+            this.devicesVersion = this.readVersion(headers?.["devices-version"]);
+            this.whitelistVersion = this.readVersion(headers?.["whitelist-version"]);
             return data;
         });
     }
@@ -214,8 +225,9 @@ export default class ApiClient {
     async getNotAllowedDevices(id: string): Promise<ApiResponse<GetNotAllowedDevicesResponse>> {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetNotAllowedDevicesResponse>(this.buildUrl(`devices/notallowed/${id}`));
-            this.devicesVersion = String(headers["devices-version"]);
-            this.whitelistVersion = String(headers["whitelist-version"]);
+            this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
+            this.devicesVersion = this.readVersion(headers?.["devices-version"]);
+            this.whitelistVersion = this.readVersion(headers?.["whitelist-version"]);
             return data;
         });
     }
@@ -229,6 +241,7 @@ export default class ApiClient {
     async createDevice(request: CreateDeviceRequest): Promise<ApiResponse<CreateDeviceResponse>> {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<CreateDeviceResponse>(this.buildUrl("devices"), request);
+            this.validateResponse(this.isDevice(data));
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -243,6 +256,7 @@ export default class ApiClient {
     async updateDevice(request: UpdateDeviceRequest): Promise<ApiResponse<UpdateDeviceResponse>> {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateDeviceResponse>(this.buildUrl("devices"), request);
+            this.validateResponse(this.isDevice(data));
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -257,6 +271,7 @@ export default class ApiClient {
     async deleteDevice(id: string): Promise<ApiResponse<DeleteDeviceResponse>> {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<DeleteDeviceResponse>(this.buildUrl(`devices/${id}`));
+            this.validateResponse(this.isRecord(data) && typeof data.id === "string");
             this.devicesVersion = String(BigInt(this.devicesVersion) + 1n);
             return data;
         });
@@ -276,6 +291,7 @@ export default class ApiClient {
                 language: "es-ES",
                 theme
             });
+            this.validateResponse(this.isRecord(data) && typeof data.id === "string" && typeof data.url === "string" && typeof data.expiresAt === "string");
             return data;
         });
     }
@@ -291,7 +307,8 @@ export default class ApiClient {
         action: RouterCpanelNavigationAction
     ): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await this.dependencies.httpClient.post<void>(this.buildUrl(`devices/cpanel/${sessionId}/navigation`), { action });
+            const { data } = await this.dependencies.httpClient.post<unknown>(this.buildUrl(`devices/cpanel/${sessionId}/navigation`), { action });
+            this.validateEmptyResponse(data);
         });
     }
 
@@ -302,7 +319,8 @@ export default class ApiClient {
      */
     async closeRouterCpanelSession(sessionId: string): Promise<ApiResponse<void>> {
         return this.executeRequest(async () => {
-            await this.dependencies.httpClient.delete<void>(this.buildUrl(`devices/cpanel/${sessionId}`));
+            const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl(`devices/cpanel/${sessionId}`));
+            this.validateEmptyResponse(data);
         });
     }
 
@@ -316,8 +334,10 @@ export default class ApiClient {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
             const response = await this.dependencies.httpClient.post<CreateWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), data);
+            const { data: entry } = response;
+            this.validateResponse(this.isRecord(entry) && typeof entry.id === "string" && typeof entry.mac === "string");
             this.whitelistVersion = String(BigInt(this.whitelistVersion) + 1n);
-            return response.data;
+            return entry;
         });
     }
 
@@ -333,8 +353,10 @@ export default class ApiClient {
             const response = await this.dependencies.httpClient.delete<DeleteWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), {
                 data
             });
+            const { data: entry } = response;
+            this.validateResponse(this.isRecord(entry) && typeof entry.id === "string" && typeof entry.mac === "string");
             this.whitelistVersion = String(BigInt(this.whitelistVersion) + 1n);
-            return response.data;
+            return entry;
         });
     }
 
@@ -374,8 +396,9 @@ export default class ApiClient {
                     console.error("API request failed", { method, status });
                 }
 
-                if (this.isApiError(data)) {
-                    return data.code === ApiClient.CONNECTION_ERROR.code ? { ...data, ...ApiClient.CONNECTION_ERROR } : data;
+                const apiError = this.readApiError(data);
+                if (apiError) {
+                    return apiError;
                 }
 
                 if (ApiClient.CONNECTION_ERROR_STATUSES.has(status)) {
@@ -388,8 +411,9 @@ export default class ApiClient {
                 }
             }
         } else {
-            if (this.isApiError(error)) {
-                return error.code === ApiClient.CONNECTION_ERROR.code ? { ...error, ...ApiClient.CONNECTION_ERROR } : error;
+            const apiError = this.readApiError(error);
+            if (apiError) {
+                return apiError;
             }
 
             console.error("API operation failed", { errorType: error instanceof Error ? error.name : typeof error });
@@ -398,18 +422,93 @@ export default class ApiClient {
         return { code: "API_OPERATION_FAILED", message: "No se pudo completar la operación" };
     }
 
-    private isApiError(data: unknown): data is ApiError {
-        return typeof data === "object" && data !== null && "code" in data && typeof data.code === "string"
-            && "message" in data && typeof data.message === "string";
+    private readApiError(body: unknown): ApiError | undefined {
+        let value = body;
+        if (typeof value === "string") {
+            try {
+                value = JSON.parse(value);
+            } catch {
+                return undefined;
+            }
+        }
+
+        if (!this.isRecord(value)) {
+            return undefined;
+        }
+
+        const { code, message, details } = value;
+        if (typeof code !== "string" || typeof message !== "string") {
+            return undefined;
+        }
+
+        const error = code === ApiClient.CONNECTION_ERROR.code ? { ...ApiClient.CONNECTION_ERROR } : { code, message };
+        if (!Array.isArray(details)) {
+            return error;
+        }
+
+        const validDetails = details.filter((detail: unknown): detail is ApiValidationErrorDetail => {
+            return this.isRecord(detail) && typeof detail.message === "string" && (detail.field === undefined || typeof detail.field === "string");
+        });
+        return { ...error, details: validDetails };
+    }
+
+    private validateEmptyResponse(data: unknown): void {
+        this.validateResponse(data === undefined || data === null || data === "");
+    }
+
+    private validateResponse(valid: boolean): void {
+        if (!valid) {
+            console.error("API returned an invalid response");
+            throw { code: "INVALID_API_RESPONSE", message: "El servidor devolvió una respuesta inválida" } satisfies ApiError;
+        }
+    }
+
+    private isRecord(value: unknown): value is Record<string, unknown> {
+        return typeof value === "object" && value !== null && !Array.isArray(value);
+    }
+
+    private isAuthResponse(value: unknown): boolean {
+        if (!this.isRecord(value)) {
+            return false;
+        }
+
+        const { user, accessToken, refreshToken } = value;
+        return typeof accessToken === "string" && typeof refreshToken === "string" && this.isRecord(user)
+            && typeof user.id === "string" && typeof user.username === "string" && Array.isArray(user.roles);
+    }
+
+    private isDevice(value: unknown): boolean {
+        if (!this.isRecord(value)) {
+            return false;
+        }
+
+        const { id, name, type, connections, model, ip, ssid, wifi_pass, admin_pass, mac_filter } = value;
+        return typeof id === "string" && typeof name === "string" && (type === "CLIENT" || type === "ROUTER" || type === "SERVER")
+            && [model, ip, ssid, wifi_pass, admin_pass].every(field => typeof (field ?? "") === "string")
+            && typeof (mac_filter ?? false) === "boolean" && Array.isArray(connections)
+            && connections.every(connection => {
+                return this.isRecord(connection) && typeof connection.mac === "string"
+                    && (connection.ctype === "WAN" || connection.ctype === "LAN" || connection.ctype === "WIFI");
+            });
+    }
+
+    private readVersion(value: unknown): string {
+        const version = String(value);
+        return /^\d+$/.test(version) ? version : "0";
     }
 
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
-        const { socketSession } = this;
+        const { socketSession, socketSessionGeneration } = this;
         const endpoint = socketSession ? `socket-sessions/${socketSession.id}/refresh` : "socket-sessions";
         const session = await this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<SocketSession>(this.buildUrl(endpoint));
+            this.validateResponse(this.isRecord(data) && typeof data.id === "string" && typeof data.expiresAt === "string");
             return data;
         });
+        if (socketSessionGeneration !== this.socketSessionGeneration) {
+            return { success: true, data: undefined };
+        }
+
         if (!session.success && socketSession && session.error.code === "SOCKET_SESSION_NOT_FOUND") {
             this.socketSession = null;
             this.closeSocket();
@@ -421,9 +520,11 @@ export default class ApiClient {
         }
 
         this.socketSession = session.data;
-        void this.openSocket().catch((error: unknown) => {
-            if (error && !this.isSocketSessionSuspended && this.socketSession) {
+        const { socketGeneration } = this;
+        void this.openSocket().catch(() => {
+            if (socketGeneration === this.socketGeneration && !this.isSocketSessionSuspended) {
                 console.warn("WebSocket connection failed");
+                this.requestSocketReconnect();
             }
         });
         return { success: true, data: undefined };
@@ -467,10 +568,15 @@ export default class ApiClient {
                     return;
                 }
 
-                opened = true;
-                this.socketConnection = null;
-                socket.send(JSON.stringify({ accessToken, entities: ["devices", "whitelist"] }));
-                resolve();
+                try {
+                    socket.send(JSON.stringify({ accessToken, entities: ["devices", "whitelist"] }));
+                    opened = true;
+                    this.socketConnection = null;
+                    resolve();
+                } catch (error) {
+                    this.closeSocket();
+                    reject(error);
+                }
             };
             socket.onmessage = ({ data }) => {
                 if (this.socket === socket) {
@@ -499,9 +605,7 @@ export default class ApiClient {
                     return;
                 }
 
-                if (!this.isSocketSessionSuspended && this.socketSession) {
-                    this.socketReconnectListeners.forEach((listener) => listener());
-                }
+                this.requestSocketReconnect();
             };
         });
         await this.socketConnection;
@@ -517,6 +621,7 @@ export default class ApiClient {
             if ("code" in response) {
                 this.socketSession = null;
                 this.closeSocket();
+                this.requestSocketReconnect();
                 return;
             }
 
@@ -538,6 +643,12 @@ export default class ApiClient {
             this.socketChangeListeners.forEach((listener) => listener(notification));
         } catch {
             return;
+        }
+    }
+
+    private requestSocketReconnect(): void {
+        if (!this.isSocketSessionSuspended) {
+            this.socketReconnectListeners.forEach((listener) => listener());
         }
     }
 

@@ -56,10 +56,10 @@ describe("Login", () => {
         expect(mockLoginResult.mock.calls).toEqual([[credentials], [credentials]]);
     });
 
-    it("stays on login after a failed refresh even with an older authenticated session", async () => {
+    it.each(["NETWORK_ERROR", "INVALID_API_RESPONSE"])("stays on login after %s even with an older authenticated session", async (code) => {
         mockIsAuthenticated = true;
         mockRestoreSessionResult
-            .mockResolvedValueOnce({ success: false, error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } })
+            .mockResolvedValueOnce({ success: false, error: { code, message: "No se pudo recuperar la sesión" } })
             .mockResolvedValueOnce({ success: true });
         const { findByRole, queryByRole } = await render(<Login />);
 

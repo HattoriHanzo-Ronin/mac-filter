@@ -1,10 +1,12 @@
-import { renderHook } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react-native";
+import axios, { AxiosError, create } from "axios";
 import { AppState } from "react-native";
 import OperationsProvider, { useOperationContext } from "../../src/components/operations-provider";
 import type { ApiErrorResponse } from "../../src/types/api-response";
 import ApiClient from "../../src/utils/api-utils";
 import SecureStore from "../../src/utils/storage/impl/secure-store";
-import UiUtils from "../../src/utils/ui-utils";
+
+let mockIsAuthenticated = false;
 
 const INVALID_TOKEN: ApiErrorResponse = { success: false, error: { code: "INVALID_TOKEN", message: "Token expirado" } };
 const CONNECTION_ERROR: ApiErrorResponse = {
@@ -12,7 +14,7 @@ const CONNECTION_ERROR: ApiErrorResponse = {
 };
 
 jest.mock("../../src/components/app-context-provider", () => ({
-    useAppContext: () => ({ isAuthenticated: false, setIsAuthenticated: jest.fn(), setLoadingState: jest.fn(), setUser: jest.fn() })
+    useAppContext: () => ({ isAuthenticated: mockIsAuthenticated, setIsAuthenticated: jest.fn(), setLoadingState: jest.fn(), setUser: jest.fn() })
 }));
 
 describe("OperationsProvider API errors", () => {
@@ -20,10 +22,10 @@ describe("OperationsProvider API errors", () => {
 
     beforeEach(() => {
         AppState.currentState = "active";
+        mockIsAuthenticated = false;
         jest.spyOn(SecureStore.prototype, "get").mockResolvedValue({ refreshToken: "stored-token" });
         jest.spyOn(SecureStore.prototype, "set").mockResolvedValue();
         jest.spyOn(SecureStore.prototype, "delete").mockResolvedValue();
-        jest.spyOn(UiUtils, "showMessage").mockImplementation();
     });
 
     afterEach(() => {
@@ -41,7 +43,7 @@ describe("OperationsProvider API errors", () => {
 
         await expect(result.current.executeApiRequest(request)).resolves.toEqual(INVALID_TOKEN);
         expect(request).toHaveBeenCalledTimes(2);
-        expect(UiUtils.showMessage).not.toHaveBeenCalled();
+        expect(screen.queryByText("Token expirado")).toBeNull();
     });
 
     it("returns the refresh connection error and displays it only once", async () => {
@@ -49,10 +51,13 @@ describe("OperationsProvider API errors", () => {
         const request = jest.fn().mockResolvedValue(INVALID_TOKEN);
         const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 
-        await expect(result.current.executeApiRequest(request)).resolves.toEqual(CONNECTION_ERROR);
+        await act(async () => {
+            await expect(result.current.executeApiRequest(request)).resolves.toEqual(CONNECTION_ERROR);
+        });
         expect(request).toHaveBeenCalledTimes(1);
-        expect(UiUtils.showMessage).toHaveBeenCalledTimes(1);
-        expect(UiUtils.showMessage).toHaveBeenCalledWith(CONNECTION_ERROR.error.message);
+        expect(screen.getAllByText(CONNECTION_ERROR.error.message)).toHaveLength(1);
+        await fireEvent.press(screen.getByRole("button", { name: "Aceptar" }));
+        expect(screen.queryByText(CONNECTION_ERROR.error.message)).toBeNull();
     });
 
     it("also displays the general validation error for foreground API operations", async () => {
@@ -62,14 +67,67 @@ describe("OperationsProvider API errors", () => {
         };
         const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 
-        await expect(result.current.executeApiRequest(async () => validationError)).resolves.toEqual(validationError);
-        expect(UiUtils.showMessage).toHaveBeenCalledWith(validationError.error.message);
+        await act(async () => {
+            await expect(result.current.executeApiRequest(async () => validationError)).resolves.toEqual(validationError);
+        });
+        expect(screen.getByText("Datos inválidos\nCampo obligatorio")).toBeTruthy();
+        await fireEvent.press(screen.getByRole("button", { name: "Aceptar" }));
+
+        await act(async () => {
+            await expect(result.current.executeApiRequest(async () => validationError, { showValidationError: false }))
+                .resolves.toEqual(validationError);
+        });
+        expect(screen.queryByText("Datos inválidos\nCampo obligatorio")).toBeNull();
     });
 
-    it("shows the same connection error for a foreground request", async () => {
+    it("shows a real client connection failure and can use the API again after recovery", async () => {
+        let apiAvailable = false;
+        const createClient = create;
+        jest.spyOn(axios, "create").mockImplementation(config => {
+            return createClient({
+                ...config,
+                adapter: async (request) => {
+                    if (!apiAvailable) {
+                        throw new AxiosError("Connection refused", "ECONNREFUSED", request);
+                    }
+
+                    return { config: request, data: [], headers: { "data-version": "1" }, status: 200, statusText: "OK" };
+                }
+            });
+        });
         const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 
-        await expect(result.current.executeApiRequest(async () => CONNECTION_ERROR)).resolves.toEqual(CONNECTION_ERROR);
-        expect(UiUtils.showMessage).toHaveBeenCalledWith(CONNECTION_ERROR.error.message);
+        await act(async () => {
+            await expect(result.current.executeApiRequest(client => client.getDevices())).resolves.toEqual(CONNECTION_ERROR);
+        });
+        expect(screen.getByText(CONNECTION_ERROR.error.message)).toBeTruthy();
+        await fireEvent.press(screen.getByRole("button", { name: "Aceptar" }));
+
+        apiAvailable = true;
+        await expect(result.current.executeApiRequest(client => client.getDevices())).resolves.toEqual({ success: true, data: [] });
+        expect(screen.queryByText(CONNECTION_ERROR.error.message)).toBeNull();
+    });
+
+    it("reconnects after the API returns without showing background connection failures", async () => {
+        jest.useFakeTimers();
+        try {
+            mockIsAuthenticated = true;
+            const refresh = jest.spyOn(ApiClient.prototype, "refreshSocketSession")
+                .mockResolvedValueOnce(INVALID_TOKEN)
+                .mockResolvedValue({ success: true, data: undefined });
+            jest.spyOn(ApiClient.prototype, "refreshToken").mockResolvedValue(CONNECTION_ERROR);
+            const { unmount } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
+
+            expect(refresh).toHaveBeenCalledTimes(1);
+            expect(screen.queryByText(CONNECTION_ERROR.error.message)).toBeNull();
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5000);
+            });
+            expect(refresh).toHaveBeenCalledTimes(2);
+            expect(screen.queryByText(CONNECTION_ERROR.error.message)).toBeNull();
+            await unmount();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

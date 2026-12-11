@@ -16,7 +16,7 @@ export default function Add() {
             throw new Error("Creation requires a device without an identifier");
         }
 
-        const result = await executeApiRequest((apiClient) => apiClient.createDevice(request));
+        const result = await executeApiRequest((apiClient) => apiClient.createDevice(request), { showValidationError: false });
         if (!result.success) {
             return result;
         }

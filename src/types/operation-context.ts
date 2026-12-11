@@ -19,9 +19,11 @@ export type AuthManagerDependencies = Pick<AppContextValue, "setIsAuthenticated"
     readonly storage: KeyValueStorage;
 };
 
+export type ApiRequestOptions = { isBackground?: boolean; showError?: boolean; showValidationError?: boolean };
+
 export type ExecuteApiRequest = <T>(
     request: (apiClient: ApiClient) => Promise<ApiResponse<T>>,
-    isBackground?: boolean
+    options?: boolean | ApiRequestOptions
 ) => Promise<ApiResponse<T>>;
 
 /** Shared authentication, loading and API operations */

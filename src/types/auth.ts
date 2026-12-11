@@ -30,5 +30,7 @@ export type RefreshTokenResponse = AuthResponse;
 /** Result of a login attempt with validation details when available */
 export type LoginResult = { success: true } | { success: false; details?: ApiValidationErrorDetail[] };
 
+export type RestoreSessionOptions = { requestRevision?: number; showError?: boolean };
+
 /** Session restoration result with an error when refresh was attempted */
 export type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };

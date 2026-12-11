@@ -52,7 +52,7 @@ function ChangeUsernameMenu(props: UserMenuSectionProps) {
     const theme = USER_MENU_STYLES[mode];
 
     async function changeUsername(): Promise<void> {
-        const result = await executeApiRequest((apiClient) => apiClient.updateUsername({ id: user?.id ?? "", username: newUsername.trim() }));
+        const result = await executeApiRequest((apiClient) => apiClient.updateUsername({ id: user?.id ?? "", username: newUsername.trim() }), { showValidationError: false });
         if (result.success) {
             const { username } = result.data;
             setValidationErrors({});
@@ -103,7 +103,7 @@ function ChangePasswordMenu(props: UserMenuSectionProps) {
     const { dialogIcon } = USER_MENU_PALETTE[mode];
 
     async function changePassword(): Promise<void> {
-        const result = await executeApiRequest((apiClient) => apiClient.updatePassword({ currentPassword, newPassword }));
+        const result = await executeApiRequest((apiClient) => apiClient.updatePassword({ currentPassword, newPassword }), { showValidationError: false });
         if (result.success) {
             setValidationErrors({});
             await authUtils.logout();

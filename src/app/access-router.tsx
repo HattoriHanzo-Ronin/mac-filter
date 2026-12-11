@@ -2,37 +2,43 @@ import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { Ionicons } from "@expo/vector-icons";
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
 import { ACCESS_ROUTER, ACCESS_ROUTER_PALETTE, ACCESS_ROUTER_STYLES } from "@/src/styles/app/style";
+import CustomButton from "../components/custom-button";
 import ScreenBackground from "@/src/components/screen-background";
 import { useTheme } from "@/src/components/theme-provider";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppContext } from "../components/app-context-provider";
 import { useOperationContext } from "../components/operations-provider";
 import type { RouterCpanelNavigationAction } from "../types/router-cpanel";
 
 export default function AccessRouter() {
-    const { lastDevice } = useAppContext();
+    const { isAuthenticated, lastDevice } = useAppContext();
     const { executeApiRequest } = useOperationContext();
     const { mode } = useTheme();
     const theme = ACCESS_ROUTER_STYLES[mode];
     const { icon } = ACCESS_ROUTER_PALETTE[mode];
     const sessionId = useRef<string | null>(null);
     const [url, setUrl] = useState<string | null>(null);
+    const [canRetry, setCanRetry] = useState<boolean>(false);
+    const [sessionAttempt, setSessionAttempt] = useState<number>(0);
     const routerId = lastDevice?.type === "ROUTER" ? lastDevice.id : undefined;
 
-    const navigate = useCallback(async (action: RouterCpanelNavigationAction): Promise<void> => {
+    async function navigate(action: RouterCpanelNavigationAction): Promise<void> {
         const currentSessionId = sessionId.current;
-        if (currentSessionId) {
-            const result = await executeApiRequest((apiClient) => apiClient.navigateRouterCpanelSession(currentSessionId, action));
-            if (!result.success) {
-                router.replace("/");
-            }
+        if (!currentSessionId || canRetry) {
+            return;
         }
-    }, [executeApiRequest]);
+
+        const result = await executeApiRequest((apiClient) => apiClient.navigateRouterCpanelSession(currentSessionId, action));
+        if (!result.success && currentSessionId === sessionId.current) {
+            setUrl(null);
+            setCanRetry(true);
+        }
+    }
 
     useEffect(() => {
-        if (!routerId) {
+        if (!isAuthenticated || !routerId) {
             return undefined;
         }
 
@@ -40,7 +46,11 @@ export default function AccessRouter() {
         async function createSession(id: string): Promise<void> {
             const result = await executeApiRequest((apiClient) => apiClient.createRouterCpanelSession(id, mode));
             if (!result.success) {
-                router.replace("/");
+                if (isActive) {
+                    setUrl(null);
+                    setCanRetry(true);
+                }
+
                 return;
             }
 
@@ -52,6 +62,7 @@ export default function AccessRouter() {
 
             sessionId.current = newSessionId;
             setUrl(url);
+            setCanRetry(false);
         }
 
         void createSession(routerId);
@@ -63,7 +74,11 @@ export default function AccessRouter() {
                 void executeApiRequest((apiClient) => apiClient.closeRouterCpanelSession(currentSessionId), true);
             }
         };
-    }, [executeApiRequest, mode, routerId]);
+    }, [executeApiRequest, isAuthenticated, mode, routerId, sessionAttempt]);
+
+    if (!isAuthenticated) {
+        return <Redirect href="/" />;
+    }
 
     if (!routerId) {
         return <Redirect href="/tab-nav-screens" />;
@@ -77,6 +92,12 @@ export default function AccessRouter() {
                 <View style={[webViewContainer, theme.webViewContainer]}>
                     {url && <WebView domStorageEnabled javaScriptEnabled source={{ uri: url }} />}
                 </View>
+                {canRetry && (
+                    <CustomButton label="Reintentar" onPress={() => {
+                        setCanRetry(false);
+                        setSessionAttempt(attempt => attempt + 1);
+                    }} />
+                )}
                 <View style={actions}>
                     <Pressable accessibilityLabel="Volver en el panel" disabled={!url} hitSlop={8} style={baseAction} onPress={() => void navigate("back")}>
                         <Ionicons color={icon} name="arrow-back-outline" size={22} />

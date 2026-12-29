@@ -34,6 +34,7 @@ Mac Filter turns that manual process into a shared, repeatable workflow. The dat
 | Device inventory | Create, list, update and delete network devices with one or more interfaces |
 | Router management | Store router details, open its administration interface and manage MAC-filter rules |
 | MAC filtering | Search devices by name or MAC and move interfaces between allowed and blocked lists |
+| Failed operations | NET users can open a paginated list from the user menu and mark individual failures as resolved after correcting them manually on the router |
 | Data synchronization | Version-based WebSocket notifications, automatic reconnection in the foreground and pull-to-refresh for device and MAC-filter lists |
 | Wi-Fi sharing | Generate a password QR code locally and copy its value without sending it to a third party |
 | Interface | Reusable form controls, responsive layouts, loading states and full light/dark theme support |
@@ -78,6 +79,8 @@ flowchart TD
     Devices --> Add[Add device]
     Devices --> List[List and inspect devices]
     Devices --> Edit[Edit or delete device]
+    Devices --> Failures[Review failed operations from the user menu]
+    Failures --> Resolve[Confirm a manual correction]
     List --> QR[Share Wi-Fi credentials]
     List --> Filter[Manage MAC-filter rules]
     List --> Router[Open router administration]
@@ -150,7 +153,7 @@ The access and refresh tokens are stored in SecureStore. The Axios interceptor a
 
 ### Socket lifecycle
 
-While the application is active, `OperationsProvider` renews the socket session every ten minutes and schedules a retry after an unexpected disconnect or a temporary API failure. `ApiClient` sends the access token and subscribes to device and whitelist notifications when the WebSocket opens. Notifications with a different version trigger an HTTP refresh. Moving the app to the background suspends the connection and cancels pending retries.
+While the application is active, `OperationsProvider` renews the socket session every ten minutes and schedules a retry after an unexpected disconnect or a temporary API failure. `ApiClient` sends the access token and subscribes to device, whitelist and failed-operation notifications when the WebSocket opens. Notifications with a different version trigger an HTTP refresh. The failed-operations screen also supports pull-to-refresh, and its header and hardware back actions return to the device tabs. Moving the app to the background suspends the connection and cancels pending retries.
 
 ### Connection failures
 
@@ -202,6 +205,7 @@ src/
 │   ├── index.tsx
 │   ├── access-router.tsx
 │   ├── mac-filter.tsx
+│   ├── failed-device-operations.tsx
 │   └── tab-nav-screens/
 │       ├── _layout.tsx
 │       ├── add.tsx

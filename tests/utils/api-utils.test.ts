@@ -1,6 +1,7 @@
 import axios, { isAxiosError } from "axios";
 import ApiUtilsClass from "../../src/utils/api-utils";
 import type { Storage } from "../../src/utils/storage/storage";
+import type { FailedDeviceOperationsPage } from "../../src/types/failed-device-operations";
 import type { SocketSession } from "../../src/types/socket-session";
 import { LoginResponse } from "../../src/types/auth";
 import { CreateDeviceRequest, Device, UpdateDeviceRequest } from "../../src/types/devices";
@@ -66,7 +67,7 @@ describe("ApiUtils", () => {
         socket?.onmessage?.({ data: JSON.stringify({ entity: "devices", version: "1" }) });
 
         expect(socket?.url).toBe("wss://api.test/events/socket-1");
-        expect(socket?.send).toHaveBeenCalledWith(JSON.stringify({ accessToken: "access-token", entities: ["devices", "whitelist"] }));
+        expect(socket?.send).toHaveBeenCalledWith(JSON.stringify({ accessToken: "access-token", entities: ["devices", "whitelist", "failed_device_operations"] }));
         expect(socket?.send).toHaveBeenCalledTimes(1);
         expect(listener).toHaveBeenCalledWith({ entity: "devices", version: "1" });
     });
@@ -87,6 +88,43 @@ describe("ApiUtils", () => {
         expect(listener).not.toHaveBeenCalled();
         socket?.onmessage?.({ data: JSON.stringify({ entity: "devices", version: "13" }) });
         expect(listener).toHaveBeenCalledWith({ entity: "devices", version: "13" });
+    });
+
+    it("passes the failed operation filters and ignores a notification for the loaded version", async () => {
+        const query = { page: 1, pageSize: 10, deviceId: "device-1", routerId: "router-1", type: "UPDATE" } as const;
+        const data: FailedDeviceOperationsPage = {
+            page: 1, pageSize: 10, hasMore: false,
+            data: [{
+                id: "operation-1", device_id: "device-1", type: "UPDATE", status: "FAILED", created_at: "2026-12-11T08:30:00Z",
+                items: [{ id: "item-1", router_id: "router-1", ctype: "WIFI", action: null, key: null, position: 0, status: "FAILED", new_mac: "AA:BB" }]
+            }]
+        };
+        jest.mocked(axios.get).mockResolvedValueOnce({ data, headers: { "data-version": "4" } });
+        jest.mocked(axios.post).mockResolvedValueOnce({ data: SOCKET_SESSION });
+        jest.mocked(STORAGE.get).mockResolvedValue("access-token");
+        const listener = jest.fn();
+        ApiUtils.addSocketChangeListener(listener);
+
+        await expect(ApiUtils.getFailedDeviceOperations(query)).resolves.toEqual({ success: true, data });
+        expect(axios.get).toHaveBeenCalledWith(`${API_URL}/operations/devices/failed`, { params: query });
+
+        await ApiUtils.refreshSocketSession();
+        const [socket] = MockWebSocket.instances;
+        socket.onopen?.();
+        socket.onmessage?.({ data: JSON.stringify({ entity: "failed_device_operations", version: "4" }) });
+        expect(listener).not.toHaveBeenCalled();
+        socket.onmessage?.({ data: JSON.stringify({ entity: "failed_device_operations", version: "5" }) });
+        expect(listener).toHaveBeenCalledWith({ entity: "failed_device_operations", version: "5" });
+    });
+
+    it("confirms a manually resolved action through the device operations endpoint", async () => {
+        jest.mocked(axios.patch).mockResolvedValueOnce({ status: 204, data: "" });
+
+        await expect(ApiUtils.resolveFailedDeviceOperationItem({ operationId: "operation-1", itemId: "item-1" }))
+            .resolves.toEqual({ success: true, data: undefined });
+        expect(axios.patch).toHaveBeenCalledWith(
+            `${API_URL}/operations/devices/operation-1/items/item-1`, { resolved: true }
+        );
     });
 
     it("reuses an in-flight socket session request", async () => {

@@ -3,6 +3,8 @@ import UserMenu from "../../src/components/user-menu";
 import type { AuthUser } from "../../src/types/auth";
 
 const USER: AuthUser = { id: "user-1", username: "old_name", roles: ["ADMIN"] };
+let mockUser = USER;
+const mockNavigate = jest.fn();
 const mockLogout = jest.fn();
 const mockSetUser = jest.fn();
 const mockUpdateUsername = jest.fn();
@@ -10,9 +12,11 @@ const mockExecuteApiRequest = jest.fn(async (request: (api: { updateUsername: ty
     request({ updateUsername: mockUpdateUsername })
 );
 
+jest.mock("expo-router", () => ({ router: { navigate: (href: string) => mockNavigate(href) } }));
+
 jest.mock("../../src/components/app-context-provider", () => ({
     useAppContext: () => ({
-        user: USER,
+        user: mockUser,
         setUser: mockSetUser
     })
 }));
@@ -23,6 +27,8 @@ jest.mock("../../src/components/operations-provider", () => ({
 
 describe("UserMenu", () => {
     beforeEach(() => {
+        mockUser = USER;
+        mockNavigate.mockClear();
         mockLogout.mockReset().mockResolvedValue(undefined);
         mockSetUser.mockReset();
         mockUpdateUsername.mockReset().mockResolvedValue({
@@ -39,6 +45,17 @@ describe("UserMenu", () => {
         await fireEvent.press(getByText("Cerrar sesión"));
 
         expect(mockLogout).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens failed device operations from the menu for NET users", async () => {
+        mockUser = { ...USER, roles: ["NET"] };
+        const { getByLabelText, getByRole, queryByRole } = await render(<UserMenu />);
+
+        await fireEvent.press(getByLabelText("Abrir menú de usuario"));
+        await fireEvent.press(getByRole("button", { name: "Operaciones fallidas" }));
+
+        expect(mockNavigate).toHaveBeenCalledWith("/failed-device-operations");
+        expect(queryByRole("button", { name: "Operaciones fallidas" })).toBeNull();
     });
 
     it("updates the username with a trimmed value", async () => {

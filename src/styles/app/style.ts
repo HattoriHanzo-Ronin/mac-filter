@@ -2,7 +2,8 @@ import { StyleSheet } from "react-native";
 import { COMMONS, DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "@/src/styles/style";
 
 const ROOT_LAYOUT = StyleSheet.create({
-    screen: COMMONS.rootScreen
+    screen: COMMONS.rootScreen,
+    backButton: { marginEnd: 12 }
 });
 
 const ROOT_LAYOUT_STYLES = {

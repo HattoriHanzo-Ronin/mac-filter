@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { USER_MENU, USER_MENU_PALETTE, USER_MENU_STYLES } from "@/src/styles/app/style";
 import { Dispatch, SetStateAction, useState } from "react";
@@ -163,7 +164,7 @@ export default function UserMenu() {
     const { headerIcon } = USER_MENU_PALETTE[mode];
     const theme = USER_MENU_STYLES[mode];
     const [isOpen, setIsOpen] = useState<boolean>(false);
-    const { header, username, backdrop, menu, option, logoutText } = USER_MENU;
+    const { header, username, backdrop, menu, option, optionText, logoutText } = USER_MENU;
 
     return (
         <View style={header}>
@@ -176,6 +177,14 @@ export default function UserMenu() {
             <Modal animationType="fade" transparent visible={isOpen} onRequestClose={() => setIsOpen(false)}>
                 <Pressable style={backdrop} onPress={() => setIsOpen(false)}>
                     <View style={[menu, theme.menu]}>
+                        {user?.roles.includes("NET") && (
+                            <Pressable accessibilityRole="button" style={[option, theme.option]} onPress={() => {
+                                setIsOpen(false);
+                                router.navigate("/failed-device-operations");
+                            }}>
+                                <Text style={[optionText, theme.optionText]}>Operaciones fallidas</Text>
+                            </Pressable>
+                        )}
                         <ChangeUsernameMenu onClose={() => setIsOpen(false)} />
                         <ChangePasswordMenu onClose={() => setIsOpen(false)} />
                         <Pressable style={[option, theme.option]} onPress={() => void authUtils.logout()}>

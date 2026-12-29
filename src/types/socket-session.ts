@@ -1,4 +1,4 @@
-export type SocketEntity = "devices" | "whitelist";
+export type SocketEntity = "devices" | "whitelist" | "failed_device_operations";
 
 export interface SocketSession {
     readonly id: string;

@@ -130,7 +130,11 @@ export default function MacFilter() {
             return undefined;
         }
 
-        return addSocketChangeListener(() => void loadDevices(true));
+        return addSocketChangeListener(({ entity }) => {
+            if (entity === "devices" || entity === "whitelist") {
+                void loadDevices(true);
+            }
+        });
     }, [addSocketChangeListener, isAuthenticated, loadDevices]);
 
     if (!isAuthenticated) {

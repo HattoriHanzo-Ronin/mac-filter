@@ -19,6 +19,7 @@ import type {
     DeleteWhitelistRequest,
     DeleteWhitelistResponse
 } from "../types/whitelist";
+import type { FailedDeviceOperationQuery, FailedDeviceOperationResolution, FailedDeviceOperationsPage } from "../types/failed-device-operations";
 import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../types/users";
 import type { RouterCpanelNavigationAction, RouterCpanelSession, RouterCpanelTheme } from "../types/router-cpanel";
 import STORAGE_KEYS from "../constants/storage";
@@ -39,6 +40,7 @@ export default class ApiClient {
 
     private devicesVersion = "0";
     private whitelistVersion = "0";
+    private failedDeviceOperationsVersion = "0";
     private readonly dependencies: ApiClientDependencies;
     private socket: WebSocket | null = null;
     private socketSession: SocketSession | null = null;
@@ -197,6 +199,45 @@ export default class ApiClient {
             this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
             this.devicesVersion = this.readVersion(headers?.["data-version"]);
             return data;
+        });
+    }
+
+    /**
+     * Returns a page of device operations with unresolved failures
+     *
+     * @param query.page Page number
+     * @param query.pageSize Number of operations per page
+     * @param query.deviceId Device identifier filter
+     * @param query.routerId Router identifier filter
+     * @param query.type Operation type filter
+     * @returns Failed device operations page
+     */
+    async getFailedDeviceOperations(query: FailedDeviceOperationQuery): Promise<ApiResponse<FailedDeviceOperationsPage>> {
+        return this.executeRequest(async () => {
+            const { data, headers } = await this.dependencies.httpClient.get<FailedDeviceOperationsPage>(
+                this.buildUrl("operations/devices/failed"), { params: query }
+            );
+            this.validateResponse(this.isFailedDeviceOperationsPage(data));
+            if (data.page === 1) {
+                this.failedDeviceOperationsVersion = this.readVersion(headers?.["data-version"]);
+            }
+
+            return data;
+        });
+    }
+
+    /**
+     * Confirms that a failed device action was resolved manually
+     *
+     * @param params.operationId Failed operation identifier
+     * @param params.itemId Failed action identifier
+     */
+    async resolveFailedDeviceOperationItem(params: FailedDeviceOperationResolution): Promise<ApiResponse<void>> {
+        const { operationId, itemId } = params;
+        return this.executeRequest(async () => {
+            const endpoint = `operations/devices/${encodeURIComponent(operationId)}/items/${encodeURIComponent(itemId)}`;
+            const { data } = await this.dependencies.httpClient.patch<unknown>(this.buildUrl(endpoint), { resolved: true });
+            this.validateEmptyResponse(data);
         });
     }
 
@@ -492,6 +533,41 @@ export default class ApiClient {
             });
     }
 
+    private isFailedDeviceOperationsPage(value: unknown): boolean {
+        if (!this.isRecord(value)) {
+            return false;
+        }
+
+        const { page, pageSize, hasMore, data } = value;
+        return typeof page === "number" && Number.isInteger(page) && page > 0
+            && typeof pageSize === "number" && Number.isInteger(pageSize) && pageSize > 0 && pageSize <= 100
+            && typeof hasMore === "boolean" && Array.isArray(data) && data.every(operation => this.isFailedDeviceOperation(operation));
+    }
+
+    private isFailedDeviceOperation(value: unknown): boolean {
+        if (!this.isRecord(value)) {
+            return false;
+        }
+
+        const { id, device_id, type, status, created_at, items } = value;
+        return typeof id === "string" && typeof device_id === "string" && status === "FAILED"
+            && (type === "CREATE" || type === "UPDATE" || type === "DELETE" || type === "WHITELIST_CREATE" || type === "WHITELIST_DELETE")
+            && typeof created_at === "string" && Number.isFinite(Date.parse(created_at))
+            && Array.isArray(items) && items.every(item => this.isFailedDeviceOperationItem(item));
+    }
+
+    private isFailedDeviceOperationItem(value: unknown): boolean {
+        if (!this.isRecord(value)) {
+            return false;
+        }
+
+        const { id, router_id, ctype, action, key, position, status, old_mac, new_mac } = value;
+        return typeof id === "string" && typeof router_id === "string" && status === "FAILED"
+            && (ctype === "WAN" || ctype === "LAN" || ctype === "WIFI") && (action === "ADD" || action === "DEL" || action === null)
+            && (typeof key === "string" || key === null) && typeof position === "number" && Number.isInteger(position)
+            && (old_mac === undefined || typeof old_mac === "string") && (new_mac === undefined || typeof new_mac === "string");
+    }
+
     private readVersion(value: unknown): string {
         const version = String(value);
         return /^\d+$/.test(version) ? version : "0";
@@ -569,7 +645,7 @@ export default class ApiClient {
                 }
 
                 try {
-                    socket.send(JSON.stringify({ accessToken, entities: ["devices", "whitelist"] }));
+                    socket.send(JSON.stringify({ accessToken, entities: ["devices", "whitelist", "failed_device_operations"] }));
                     opened = true;
                     this.socketConnection = null;
                     resolve();
@@ -630,11 +706,12 @@ export default class ApiClient {
             }
 
             const { entity, version } = response;
-            if ((entity !== "devices" && entity !== "whitelist") || typeof version !== "string") {
+            if ((entity !== "devices" && entity !== "whitelist" && entity !== "failed_device_operations") || typeof version !== "string") {
                 return;
             }
 
-            const currentVersion = entity === "devices" ? this.devicesVersion : this.whitelistVersion;
+            const versions = { devices: this.devicesVersion, whitelist: this.whitelistVersion, failed_device_operations: this.failedDeviceOperationsVersion };
+            const currentVersion = versions[entity];
             if (version === currentVersion) {
                 return;
             }
@@ -668,5 +745,6 @@ export default class ApiClient {
     private clearVersions(): void {
         this.devicesVersion = "0";
         this.whitelistVersion = "0";
+        this.failedDeviceOperationsVersion = "0";
     }
 }

@@ -1,8 +1,9 @@
-import type { LoginRequest, LoginResponse, LogoutRequest, RefreshTokenRequest, RefreshTokenResponse } from "../types/auth";
-import axios, { AxiosError, isAxiosError } from "axios";
-import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
-import type { ApiResponse } from "../types/api-response";
-import type { ApiClientDependencies } from "../types/operation-context";
+import type { LoginRequest, LoginResponse, LogoutRequest, RefreshTokenRequest, RefreshTokenResponse } from "../../../types/auth";
+import { AxiosError, isAxiosError, type AxiosInstance } from "axios";
+import type { ApiError, ApiValidationErrorDetail } from "../../../types/api-error";
+import type { ApiResponse } from "../../../types/api-response";
+import type ApiClientDependencies from "../../../types/api/api-client";
+import type ApiClient from "../api-client";
 import type {
     CreateDeviceRequest,
     CreateDeviceResponse,
@@ -12,25 +13,25 @@ import type {
     GetNotAllowedDevicesResponse,
     UpdateDeviceRequest,
     UpdateDeviceResponse
-} from "../types/devices";
+} from "../../../types/devices";
 import type {
     CreateWhitelistRequest,
     CreateWhitelistResponse,
     DeleteWhitelistRequest,
     DeleteWhitelistResponse
-} from "../types/whitelist";
-import type { FailedDeviceOperationQuery, FailedDeviceOperationResolution, FailedDeviceOperationsPage } from "../types/failed-device-operations";
-import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../types/users";
-import type { RouterCpanelNavigationAction, RouterCpanelSession, RouterCpanelTheme } from "../types/router-cpanel";
-import STORAGE_KEYS from "../constants/storage";
-import type { SocketNotification, SocketSession } from "../types/socket-session";
+} from "../../../types/whitelist";
+import type { FailedDeviceOperationQuery, FailedDeviceOperationResolution, FailedDeviceOperationsPage } from "../../../types/failed-device-operations";
+import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../../../types/users";
+import type { RouterCpanelNavigationAction, RouterCpanelSession, RouterCpanelTheme } from "../../../types/router-cpanel";
+import STORAGE_KEYS from "../../../constants/storage";
+import type { SocketNotification, SocketSession } from "../../../types/socket-session";
 
 /**
  * API client
  *
  * @author HattoriHanzo-Ronin
  */
-export default class ApiClient {
+export default class AxiosApiClient implements ApiClient {
     private static readonly AUTH_REQUEST_TIMEOUT_MS = 10000;
     private static readonly CONNECTION_ERROR = Object.freeze({ code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" } as const);
     private static readonly CONNECTION_ERROR_CODES = new Set([
@@ -41,7 +42,7 @@ export default class ApiClient {
     private devicesVersion = "0";
     private whitelistVersion = "0";
     private failedDeviceOperationsVersion = "0";
-    private readonly dependencies: ApiClientDependencies;
+    private readonly dependencies: ApiClientDependencies<AxiosInstance>;
     private socket: WebSocket | null = null;
     private socketSession: SocketSession | null = null;
     private socketConnection: Promise<void> | null = null;
@@ -52,16 +53,12 @@ export default class ApiClient {
     private socketGeneration = 0;
     private socketSessionGeneration = 0;
 
-    constructor(
-        apiUrl: ApiClientDependencies["apiUrl"],
-        storage: ApiClientDependencies["storage"],
-        httpClient: ApiClientDependencies["httpClient"] = axios
-    ) {
-        this.dependencies = { apiUrl: apiUrl.replace(/\/+$/, ""), storage, httpClient };
+    constructor(dependencies: ApiClientDependencies<AxiosInstance>) {
+        this.dependencies = { ...dependencies, apiUrl: dependencies.apiUrl.replace(/\/+$/, "") };
     }
 
     /** Creates or renews the socket session */
-    async refreshSocketSession(): Promise<ApiResponse<void>> {
+    async refreshSocketSession() {
         this.isSocketSessionSuspended = false;
         if (this.socketSessionRequest) {
             return this.socketSessionRequest;
@@ -77,14 +74,14 @@ export default class ApiClient {
     }
 
     /** Suspends the socket session */
-    suspendSocketSession(): void {
+    suspendSocketSession() {
         this.isSocketSessionSuspended = true;
         this.socketGeneration++;
         this.closeSocket();
     }
 
     /** Closes the current socket session */
-    async closeSocketSession(): Promise<void> {
+    async closeSocketSession() {
         const { socketSession } = this;
         this.clearSocketSession();
         if (!socketSession) {
@@ -98,7 +95,7 @@ export default class ApiClient {
     }
 
     /** Clears the local socket state */
-    clearSocketSession(): void {
+    clearSocketSession() {
         this.suspendSocketSession();
         this.socketSessionGeneration++;
         this.socketSessionRequest = null;
@@ -107,13 +104,13 @@ export default class ApiClient {
     }
 
     /** Adds a socket change listener */
-    addSocketChangeListener(listener: (notification: SocketNotification) => void): () => void {
+    addSocketChangeListener(listener: (notification: SocketNotification) => void) {
         this.socketChangeListeners.add(listener);
         return () => this.socketChangeListeners.delete(listener);
     }
 
     /** Adds a socket reconnection listener */
-    addSocketReconnectListener(listener: () => void): () => void {
+    addSocketReconnectListener(listener: () => void) {
         this.socketReconnectListeners.add(listener);
         return () => this.socketReconnectListeners.delete(listener);
     }
@@ -124,10 +121,10 @@ export default class ApiClient {
      * @param request Login credentials
      * @returns Login response
      */
-    async login(request: LoginRequest): Promise<ApiResponse<LoginResponse>> {
+    async login(request: LoginRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
-                timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
+                timeout: AxiosApiClient.AUTH_REQUEST_TIMEOUT_MS
             });
             this.validateResponse(this.isAuthResponse(data));
             return data;
@@ -140,10 +137,10 @@ export default class ApiClient {
      * @param request Refresh token
      * @returns Refresh token response
      */
-    async refreshToken(request: RefreshTokenRequest): Promise<ApiResponse<RefreshTokenResponse>> {
+    async refreshToken(request: RefreshTokenRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
-                timeout: ApiClient.AUTH_REQUEST_TIMEOUT_MS
+                timeout: AxiosApiClient.AUTH_REQUEST_TIMEOUT_MS
             });
             this.validateResponse(this.isAuthResponse(data));
             return data;
@@ -155,7 +152,7 @@ export default class ApiClient {
      *
      * @param request Logout token
      */
-    async logout(request: LogoutRequest): Promise<ApiResponse<void>> {
+    async logout(request: LogoutRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl("auth"), { data: request });
             this.validateEmptyResponse(data);
@@ -168,7 +165,7 @@ export default class ApiClient {
      * @param request Username data
      * @returns Updated username
      */
-    async updateUsername(request: UpdateUsernameRequest): Promise<ApiResponse<UpdateUsernameResponse>> {
+    async updateUsername(request: UpdateUsernameRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), request);
             this.validateResponse(this.isRecord(data) && typeof data.username === "string");
@@ -181,7 +178,7 @@ export default class ApiClient {
      *
      * @param request Password data
      */
-    async updatePassword(request: UpdatePasswordRequest): Promise<ApiResponse<void>> {
+    async updatePassword(request: UpdatePasswordRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.patch<unknown>(this.buildUrl("users/password"), request);
             this.validateEmptyResponse(data);
@@ -193,7 +190,7 @@ export default class ApiClient {
      *
      * @returns Devices
      */
-    async getDevices(): Promise<ApiResponse<GetDevicesResponse>> {
+    async getDevices() {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetDevicesResponse>(this.buildUrl("devices"));
             this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
@@ -212,7 +209,7 @@ export default class ApiClient {
      * @param query.type Operation type filter
      * @returns Failed device operations page
      */
-    async getFailedDeviceOperations(query: FailedDeviceOperationQuery): Promise<ApiResponse<FailedDeviceOperationsPage>> {
+    async getFailedDeviceOperations(query: FailedDeviceOperationQuery) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<FailedDeviceOperationsPage>(
                 this.buildUrl("operations/devices/failed"), { params: query }
@@ -232,7 +229,7 @@ export default class ApiClient {
      * @param params.operationId Failed operation identifier
      * @param params.itemId Failed action identifier
      */
-    async resolveFailedDeviceOperationItem(params: FailedDeviceOperationResolution): Promise<ApiResponse<void>> {
+    async resolveFailedDeviceOperationItem(params: FailedDeviceOperationResolution) {
         const { operationId, itemId } = params;
         return this.executeRequest(async () => {
             const endpoint = `operations/devices/${encodeURIComponent(operationId)}/items/${encodeURIComponent(itemId)}`;
@@ -247,7 +244,7 @@ export default class ApiClient {
      * @param id Router identifier
      * @returns Allowed devices
      */
-    async getAllowedDevices(id: string): Promise<ApiResponse<GetAllowedDevicesResponse>> {
+    async getAllowedDevices(id: string) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetAllowedDevicesResponse>(this.buildUrl(`devices/allowed/${id}`));
             this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
@@ -263,7 +260,7 @@ export default class ApiClient {
      * @param id Router identifier
      * @returns Not allowed devices
      */
-    async getNotAllowedDevices(id: string): Promise<ApiResponse<GetNotAllowedDevicesResponse>> {
+    async getNotAllowedDevices(id: string) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetNotAllowedDevicesResponse>(this.buildUrl(`devices/notallowed/${id}`));
             this.validateResponse(Array.isArray(data) && data.every(device => this.isDevice(device)));
@@ -279,7 +276,7 @@ export default class ApiClient {
      * @param request Device data
      * @returns Created device
      */
-    async createDevice(request: CreateDeviceRequest): Promise<ApiResponse<CreateDeviceResponse>> {
+    async createDevice(request: CreateDeviceRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<CreateDeviceResponse>(this.buildUrl("devices"), request);
             this.validateResponse(this.isDevice(data));
@@ -294,7 +291,7 @@ export default class ApiClient {
      * @param request Device data
      * @returns Updated device
      */
-    async updateDevice(request: UpdateDeviceRequest): Promise<ApiResponse<UpdateDeviceResponse>> {
+    async updateDevice(request: UpdateDeviceRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateDeviceResponse>(this.buildUrl("devices"), request);
             this.validateResponse(this.isDevice(data));
@@ -309,7 +306,7 @@ export default class ApiClient {
      * @param id Device identifier
      * @returns Deleted device identifier
      */
-    async deleteDevice(id: string): Promise<ApiResponse<DeleteDeviceResponse>> {
+    async deleteDevice(id: string) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<DeleteDeviceResponse>(this.buildUrl(`devices/${id}`));
             this.validateResponse(this.isRecord(data) && typeof data.id === "string");
@@ -325,7 +322,7 @@ export default class ApiClient {
      * @param theme Application theme
      * @returns Router control panel session
      */
-    async createRouterCpanelSession(routerId: string, theme: RouterCpanelTheme): Promise<ApiResponse<RouterCpanelSession>> {
+    async createRouterCpanelSession(routerId: string, theme: RouterCpanelTheme) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<RouterCpanelSession>(this.buildUrl(`devices/${routerId}/cpanel`), {
                 clientType: "mobile",
@@ -346,7 +343,7 @@ export default class ApiClient {
     async navigateRouterCpanelSession(
         sessionId: string,
         action: RouterCpanelNavigationAction
-    ): Promise<ApiResponse<void>> {
+    ) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<unknown>(this.buildUrl(`devices/cpanel/${sessionId}/navigation`), { action });
             this.validateEmptyResponse(data);
@@ -358,7 +355,7 @@ export default class ApiClient {
      *
      * @param sessionId Router control panel session identifier
      */
-    async closeRouterCpanelSession(sessionId: string): Promise<ApiResponse<void>> {
+    async closeRouterCpanelSession(sessionId: string) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl(`devices/cpanel/${sessionId}`));
             this.validateEmptyResponse(data);
@@ -371,7 +368,7 @@ export default class ApiClient {
      * @param request Whitelist data
      * @returns Created whitelist entry
      */
-    async createWhitelist(request: CreateWhitelistRequest): Promise<ApiResponse<CreateWhitelistResponse>> {
+    async createWhitelist(request: CreateWhitelistRequest) {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
             const response = await this.dependencies.httpClient.post<CreateWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), data);
@@ -388,7 +385,7 @@ export default class ApiClient {
      * @param request Whitelist data
      * @returns Deleted whitelist entry
      */
-    async deleteWhitelist(request: DeleteWhitelistRequest): Promise<ApiResponse<DeleteWhitelistResponse>> {
+    async deleteWhitelist(request: DeleteWhitelistRequest) {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
             const response = await this.dependencies.httpClient.delete<DeleteWhitelistResponse>(this.buildUrl(`whitelist/${routerId}`), {
@@ -401,11 +398,17 @@ export default class ApiClient {
         });
     }
 
-    get DEVICES_VERSION(): string {
+    /**
+     * Returns the loaded device version
+     */
+    getDevicesVersion(): string {
         return this.devicesVersion;
     }
 
-    get WHITELIST_VERSION(): string {
+    /**
+     * Returns the loaded whitelist version
+     */
+    getWhitelistVersion(): string {
         return this.whitelistVersion;
     }
 
@@ -442,13 +445,13 @@ export default class ApiClient {
                     return apiError;
                 }
 
-                if (ApiClient.CONNECTION_ERROR_STATUSES.has(status)) {
-                    return { ...ApiClient.CONNECTION_ERROR };
+                if (AxiosApiClient.CONNECTION_ERROR_STATUSES.has(status)) {
+                    return { ...AxiosApiClient.CONNECTION_ERROR };
                 }
             } else if (code !== "ERR_CANCELED") {
                 console.warn("API transport failed", { method, code });
-                if (code && ApiClient.CONNECTION_ERROR_CODES.has(code)) {
-                    return { ...ApiClient.CONNECTION_ERROR };
+                if (code && AxiosApiClient.CONNECTION_ERROR_CODES.has(code)) {
+                    return { ...AxiosApiClient.CONNECTION_ERROR };
                 }
             }
         } else {
@@ -482,7 +485,7 @@ export default class ApiClient {
             return undefined;
         }
 
-        const error = code === ApiClient.CONNECTION_ERROR.code ? { ...ApiClient.CONNECTION_ERROR } : { code, message };
+        const error = code === AxiosApiClient.CONNECTION_ERROR.code ? { ...AxiosApiClient.CONNECTION_ERROR } : { code, message };
         if (!Array.isArray(details)) {
             return error;
         }

@@ -1,19 +1,19 @@
 import { waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import axios, { InternalAxiosRequestConfig } from "axios";
-import { ApiValidationErrorDetail } from "../../src/types/api-error";
-import { AuthUser, LoginRequest, LoginResponse, RefreshTokenRequest } from "../../src/types/auth";
-import ApiUtilsClass from "../../src/utils/api-utils";
-import AuthUtils from "../../src/utils/auth-utils";
-import SecureStoreUtils from "../../src/utils/storage/impl/secure-store";
-import UiUtils from "../../src/utils/ui-utils";
+import { ApiValidationErrorDetail } from "../../../../src/types/api-error";
+import { AuthUser, LoginRequest, LoginResponse, RefreshTokenRequest } from "../../../../src/types/auth";
+import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client";
+import TokenAuthManager from "../../../../src/utils/auth/impl/token-auth-manager";
+import SecureStoreUtils from "../../../../src/utils/storage/impl/secure-store";
+import UiUtils from "../../../../src/utils/ui-utils";
 
 const CREDENTIALS: LoginRequest = { username: "ronin", password: "secret" };
-const ApiUtils = new ApiUtilsClass(process.env.EXPO_PUBLIC_API_URL ?? "https://api.test", {
+const ApiUtils = new AxiosApiClient({ apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "https://api.test", storage: {
     get: jest.fn(),
     set: jest.fn(),
     delete: jest.fn()
-});
+}, httpClient: axios });
 const USER: AuthUser = { id: "1", username: "ronin", roles: ["ADMIN"] };
 const LOGIN_RESPONSE: LoginResponse = {
     user: USER,
@@ -23,10 +23,10 @@ const LOGIN_RESPONSE: LoginResponse = {
 const STORED_REFRESH_TOKEN: RefreshTokenRequest = { refreshToken: "stored-refresh-token" };
 const VALIDATION_DETAILS: ApiValidationErrorDetail[] = [{ field: "username", message: "El usuario es obligatorio" }];
 
-describe("AuthUtils", () => {
+describe("TokenAuthManager", () => {
     const setIsAuthenticated = jest.fn();
     const setUser = jest.fn();
-    let authUtils: AuthUtils;
+    let authUtils: TokenAuthManager;
     let secureStoreUtils: SecureStoreUtils;
     const showError = jest.fn();
     let removeErrorListener: () => void;
@@ -37,7 +37,7 @@ describe("AuthUtils", () => {
         jest.clearAllMocks();
         AppState.currentState = "active";
         secureStoreUtils = new SecureStoreUtils();
-        authUtils = new AuthUtils(setIsAuthenticated, setUser, ApiUtils, secureStoreUtils);
+        authUtils = new TokenAuthManager({ setIsAuthenticated, setUser, apiClient: ApiUtils, storage: secureStoreUtils, httpClient: axios });
         jest.spyOn(axios.interceptors.request, "use").mockReturnValue(1);
         jest.spyOn(secureStoreUtils, "set").mockResolvedValue();
         jest.spyOn(secureStoreUtils, "get").mockResolvedValue(null);
@@ -125,7 +125,7 @@ describe("AuthUtils", () => {
     it("shares a refresh and recognizes requests sent with the previous session revision", async () => {
         jest.spyOn(secureStoreUtils, "get").mockResolvedValue(STORED_REFRESH_TOKEN);
         const refresh = jest.spyOn(ApiUtils, "refreshToken").mockResolvedValue({ success: true, data: LOGIN_RESPONSE });
-        const { revision } = authUtils;
+        const revision = authUtils.getRevision();
 
         await expect(Promise.all([
             authUtils.restoreSessionResult(revision),

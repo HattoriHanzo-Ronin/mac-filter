@@ -3,7 +3,7 @@ import axios, { AxiosError, create } from "axios";
 import { AppState } from "react-native";
 import OperationsProvider, { useOperationContext } from "../../src/components/operations-provider";
 import type { ApiErrorResponse } from "../../src/types/api-response";
-import ApiClient from "../../src/utils/api-utils";
+import AxiosApiClient from "../../src/utils/api/impl/axios-api-client";
 import SecureStore from "../../src/utils/storage/impl/secure-store";
 
 let mockIsAuthenticated = false;
@@ -34,7 +34,7 @@ describe("OperationsProvider API errors", () => {
     });
 
     it("retries once after refreshing the token and suppresses another token error", async () => {
-        jest.spyOn(ApiClient.prototype, "refreshToken").mockResolvedValue({
+        jest.spyOn(AxiosApiClient.prototype, "refreshToken").mockResolvedValue({
             success: true,
             data: { accessToken: "access-token", refreshToken: "refresh-token", user: { id: "1", username: "user", roles: [] } }
         });
@@ -47,7 +47,7 @@ describe("OperationsProvider API errors", () => {
     });
 
     it("returns the refresh connection error and displays it only once", async () => {
-        jest.spyOn(ApiClient.prototype, "refreshToken").mockResolvedValue(CONNECTION_ERROR);
+        jest.spyOn(AxiosApiClient.prototype, "refreshToken").mockResolvedValue(CONNECTION_ERROR);
         const request = jest.fn().mockResolvedValue(INVALID_TOKEN);
         const { result } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 
@@ -112,10 +112,10 @@ describe("OperationsProvider API errors", () => {
         jest.useFakeTimers();
         try {
             mockIsAuthenticated = true;
-            const refresh = jest.spyOn(ApiClient.prototype, "refreshSocketSession")
+            const refresh = jest.spyOn(AxiosApiClient.prototype, "refreshSocketSession")
                 .mockResolvedValueOnce(INVALID_TOKEN)
                 .mockResolvedValue({ success: true, data: undefined });
-            jest.spyOn(ApiClient.prototype, "refreshToken").mockResolvedValue(CONNECTION_ERROR);
+            jest.spyOn(AxiosApiClient.prototype, "refreshToken").mockResolvedValue(CONNECTION_ERROR);
             const { unmount } = await renderHook(useOperationContext, { wrapper: OperationsProvider });
 
             expect(refresh).toHaveBeenCalledTimes(1);

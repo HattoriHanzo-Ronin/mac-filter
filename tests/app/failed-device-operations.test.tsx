@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import FailedDeviceOperations from "../../src/app/failed-device-operations";
-import type ApiClient from "../../src/utils/api-utils";
+import type ApiClient from "../../src/utils/api/api-client";
 import type { AuthUser } from "../../src/types/auth";
 import type { FailedDeviceOperationsPage } from "../../src/types/failed-device-operations";
 import type { SocketNotification } from "../../src/types/socket-session";

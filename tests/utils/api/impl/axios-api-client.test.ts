@@ -1,10 +1,10 @@
 import axios, { isAxiosError } from "axios";
-import ApiUtilsClass from "../../src/utils/api-utils";
-import type { Storage } from "../../src/utils/storage/storage";
-import type { FailedDeviceOperationsPage } from "../../src/types/failed-device-operations";
-import type { SocketSession } from "../../src/types/socket-session";
-import { LoginResponse } from "../../src/types/auth";
-import { CreateDeviceRequest, Device, UpdateDeviceRequest } from "../../src/types/devices";
+import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client";
+import type { Storage } from "../../../../src/utils/storage/storage";
+import type { FailedDeviceOperationsPage } from "../../../../src/types/failed-device-operations";
+import type { SocketSession } from "../../../../src/types/socket-session";
+import { LoginResponse } from "../../../../src/types/auth";
+import { CreateDeviceRequest, Device, UpdateDeviceRequest } from "../../../../src/types/devices";
 
 jest.mock("axios");
 
@@ -27,7 +27,7 @@ class MockWebSocket {
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://api.test";
 const SOCKET_SESSION: SocketSession = { id: "socket-1", expiresAt: "2027-01-01T00:00:00.000Z" };
 const STORAGE: Storage = { get: jest.fn(), set: jest.fn(), delete: jest.fn() };
-let ApiUtils: ApiUtilsClass;
+let ApiUtils: AxiosApiClient;
 const DEVICE: Device = { id: "device-1", name: "Laptop", type: "CLIENT", connections: [{ mac: "AA:BB", ctype: "WIFI" }] };
 const CREATE_DEVICE: CreateDeviceRequest = { name: "Laptop", type: "CLIENT", connections: DEVICE.connections };
 const UPDATE_DEVICE: UpdateDeviceRequest = { id: DEVICE.id, name: "Desktop" };
@@ -47,7 +47,7 @@ describe("ApiUtils", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         MockWebSocket.instances = [];
-        ApiUtils = new ApiUtilsClass(API_URL, STORAGE);
+        ApiUtils = new AxiosApiClient({ apiUrl: API_URL, storage: STORAGE, httpClient: axios });
     });
 
     afterAll(() => {
@@ -245,8 +245,8 @@ describe("ApiUtils", () => {
         jest.mocked(axios.get).mockResolvedValue({ data: [DEVICE], headers: { "data-version": "12" } });
         await ApiUtils.getDevices();
         ApiUtils.clearSocketSession();
-        expect(ApiUtils.DEVICES_VERSION).toBe("0");
-        expect(ApiUtils.WHITELIST_VERSION).toBe("0");
+        expect(ApiUtils.getDevicesVersion()).toBe("0");
+        expect(ApiUtils.getWhitelistVersion()).toBe("0");
     });
 
     it("clears the socket session when the server returns an error", async () => {
@@ -303,44 +303,44 @@ describe("ApiUtils", () => {
     it("returns all devices", async () => {
         jest.mocked(axios.get).mockResolvedValue({ data: [DEVICE], headers: { "data-version": "12" } });
         expect(await ApiUtils.getDevices()).toEqual({ success: true, data: [DEVICE] });
-        expect(ApiUtils.DEVICES_VERSION).toBe("12");
+        expect(ApiUtils.getDevicesVersion()).toBe("12");
         expect(axios.get).toHaveBeenCalledWith(`${API_URL}/devices`);
     });
 
     it("returns allowed devices for a router", async () => {
         jest.mocked(axios.get).mockResolvedValue({ data: [DEVICE], headers: { "devices-version": "13", "whitelist-version": "7" } });
         expect(await ApiUtils.getAllowedDevices("router-1")).toEqual({ success: true, data: [DEVICE] });
-        expect(ApiUtils.DEVICES_VERSION).toBe("13");
-        expect(ApiUtils.WHITELIST_VERSION).toBe("7");
+        expect(ApiUtils.getDevicesVersion()).toBe("13");
+        expect(ApiUtils.getWhitelistVersion()).toBe("7");
         expect(axios.get).toHaveBeenCalledWith(`${API_URL}/devices/allowed/router-1`);
     });
 
     it("returns not allowed devices for a router", async () => {
         jest.mocked(axios.get).mockResolvedValue({ data: [DEVICE], headers: { "devices-version": "14", "whitelist-version": "8" } });
         expect(await ApiUtils.getNotAllowedDevices("router-1")).toEqual({ success: true, data: [DEVICE] });
-        expect(ApiUtils.DEVICES_VERSION).toBe("14");
-        expect(ApiUtils.WHITELIST_VERSION).toBe("8");
+        expect(ApiUtils.getDevicesVersion()).toBe("14");
+        expect(ApiUtils.getWhitelistVersion()).toBe("8");
         expect(axios.get).toHaveBeenCalledWith(`${API_URL}/devices/notallowed/router-1`);
     });
 
     it("creates a device", async () => {
         jest.mocked(axios.post).mockResolvedValue({ data: DEVICE });
         expect(await ApiUtils.createDevice(CREATE_DEVICE)).toEqual({ success: true, data: DEVICE });
-        expect(ApiUtils.DEVICES_VERSION).toBe("1");
+        expect(ApiUtils.getDevicesVersion()).toBe("1");
         expect(axios.post).toHaveBeenCalledWith(`${API_URL}/devices`, CREATE_DEVICE);
     });
 
     it("updates a device", async () => {
         jest.mocked(axios.put).mockResolvedValue({ data: DEVICE });
         expect(await ApiUtils.updateDevice(UPDATE_DEVICE)).toEqual({ success: true, data: DEVICE });
-        expect(ApiUtils.DEVICES_VERSION).toBe("1");
+        expect(ApiUtils.getDevicesVersion()).toBe("1");
         expect(axios.put).toHaveBeenCalledWith(`${API_URL}/devices`, UPDATE_DEVICE);
     });
 
     it("deletes a device", async () => {
         jest.mocked(axios.delete).mockResolvedValue({ data: { id: DEVICE.id } });
         expect(await ApiUtils.deleteDevice(DEVICE.id)).toEqual({ success: true, data: { id: DEVICE.id } });
-        expect(ApiUtils.DEVICES_VERSION).toBe("1");
+        expect(ApiUtils.getDevicesVersion()).toBe("1");
         expect(axios.delete).toHaveBeenCalledWith(`${API_URL}/devices/${DEVICE.id}`);
     });
 
@@ -373,7 +373,7 @@ describe("ApiUtils", () => {
             success: true,
             data: { id: DEVICE.id, mac: "AA:BB" },
         });
-        expect(ApiUtils.WHITELIST_VERSION).toBe("1");
+        expect(ApiUtils.getWhitelistVersion()).toBe("1");
         expect(axios.post).toHaveBeenCalledWith(`${API_URL}/whitelist/router-1`, { id: DEVICE.id, mac: "AA:BB" });
     });
 
@@ -383,7 +383,7 @@ describe("ApiUtils", () => {
             success: true,
             data: { id: DEVICE.id, mac: "AA:BB" },
         });
-        expect(ApiUtils.WHITELIST_VERSION).toBe("1");
+        expect(ApiUtils.getWhitelistVersion()).toBe("1");
         expect(axios.delete).toHaveBeenCalledWith(`${API_URL}/whitelist/router-1`, {
             data: { id: DEVICE.id, mac: "AA:BB" }
         });

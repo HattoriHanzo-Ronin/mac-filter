@@ -19,7 +19,7 @@ export default function ApiErrorDialog(props: ApiErrorDialogProps) {
             <View style={[backdrop, theme.backdrop]}>
                 <View accessibilityViewIsModal style={[window, theme.window, dialogWindow]}>
                     <ScrollView style={scroll}>
-                        <Text selectable style={[message, theme.text]}>{UiUtils.formatApiError(error)}</Text>
+                        <Text style={[message, theme.text]}>{UiUtils.formatApiError(error)}</Text>
                     </ScrollView>
                     <CustomButton label="Aceptar" onPress={onClose} />
                 </View>

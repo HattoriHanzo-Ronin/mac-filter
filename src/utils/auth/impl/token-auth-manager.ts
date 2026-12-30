@@ -1,10 +1,11 @@
-import type { ApiResponse } from "../types/api-response";
-import type { LoginRequest, LoginResponse, LoginResult, RefreshTokenRequest, RestoreSessionOptions, SessionRestoreResult } from "../types/auth";
-import axios from "axios";
-import type { AuthManagerDependencies } from "../types/operation-context";
-import UiUtils from "./ui-utils";
-import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
-import STORAGE_KEYS from "../constants/storage";
+import type { ApiResponse } from "../../../types/api-response";
+import type { LoginRequest, LoginResponse, RefreshTokenRequest, RestoreSessionOptions, SessionRestoreResult } from "../../../types/auth";
+import type { AxiosInstance } from "axios";
+import type AuthManagerDependencies from "../../../types/auth/auth-manager";
+import type AuthManager from "../auth-manager";
+import UiUtils from "../../ui-utils";
+import type { ApiError } from "../../../types/api-error";
+import STORAGE_KEYS from "../../../constants/storage";
 
 type AuthSessionState = { interceptorId: number | null; generation: number; revision: number; tokenUpdates: Promise<void> };
 
@@ -13,25 +14,19 @@ type AuthSessionState = { interceptorId: number | null; generation: number; revi
  *
  * @author HattoriHanzo-Ronin
  */
-export default class AuthManager {
+export default class TokenAuthManager implements AuthManager {
     private static readonly STORAGE_ERROR = Object.freeze({ code: "AUTH_STORAGE_ERROR", message: "No se pudo acceder a la sesión guardada" } as const);
     private static readonly INVALIDATED_SESSION = Object.freeze({ code: "SESSION_INVALIDATED", message: "" } as const);
-    private static readonly AUTH_SESSIONS = new WeakMap<AuthManagerDependencies["httpClient"]["interceptors"]["request"], AuthSessionState>();
-    private readonly dependencies: AuthManagerDependencies;
+    private static readonly AUTH_SESSIONS = new WeakMap<AuthManagerDependencies<Pick<AxiosInstance, "interceptors">>["httpClient"]["interceptors"]["request"], AuthSessionState>();
+    private readonly dependencies: AuthManagerDependencies<Pick<AxiosInstance, "interceptors">>;
     private readonly session: AuthSessionState;
     private restoreSessionRequest: Promise<SessionRestoreResult> | null = null;
 
-    constructor(
-        setIsAuthenticated: AuthManagerDependencies["setIsAuthenticated"],
-        setUser: AuthManagerDependencies["setUser"],
-        apiClient: AuthManagerDependencies["apiClient"],
-        storage: AuthManagerDependencies["storage"],
-        httpClient: AuthManagerDependencies["httpClient"] = axios
-    ) {
-        this.dependencies = { setIsAuthenticated, setUser, apiClient, storage, httpClient };
-        const { interceptors: { request: requestInterceptor } } = httpClient;
-        this.session = AuthManager.AUTH_SESSIONS.get(requestInterceptor) ?? { interceptorId: null, generation: 0, revision: 0, tokenUpdates: Promise.resolve() };
-        AuthManager.AUTH_SESSIONS.set(requestInterceptor, this.session);
+    constructor(dependencies: AuthManagerDependencies<Pick<AxiosInstance, "interceptors">>) {
+        this.dependencies = dependencies;
+        const { httpClient: { interceptors: { request: requestInterceptor } } } = dependencies;
+        this.session = TokenAuthManager.AUTH_SESSIONS.get(requestInterceptor) ?? { interceptorId: null, generation: 0, revision: 0, tokenUpdates: Promise.resolve() };
+        TokenAuthManager.AUTH_SESSIONS.set(requestInterceptor, this.session);
     }
 
     /**
@@ -40,7 +35,7 @@ export default class AuthManager {
      * @param credentials Login credentials
      * @returns Validation error details or nothing
      */
-    async login(credentials: LoginRequest): Promise<ApiValidationErrorDetail[] | undefined> {
+    async login(credentials: LoginRequest) {
         const result = await this.loginResult(credentials);
         return result.success ? undefined : result.details;
     }
@@ -51,7 +46,7 @@ export default class AuthManager {
      * @param credentials Login credentials
      * @returns Login outcome
      */
-    async loginResult(credentials: LoginRequest): Promise<LoginResult> {
+    async loginResult(credentials: LoginRequest) {
         try {
             if (this.restoreSessionRequest) {
                 await this.restoreSessionRequest;
@@ -76,7 +71,7 @@ export default class AuthManager {
      *
      * @returns Whether the session was restored
      */
-    async restoreSession(): Promise<boolean> {
+    async restoreSession() {
         const { success } = await this.restoreSessionResult();
         return success;
     }
@@ -88,9 +83,9 @@ export default class AuthManager {
      * @param options.showError Whether to display a refresh failure
      * @returns Session restoration result
      */
-    async restoreSessionResult(options: number | RestoreSessionOptions = {}): Promise<SessionRestoreResult> {
-        const { requestRevision = this.revision, showError = true } = typeof options === "number" ? { requestRevision: options } : options;
-        if (requestRevision !== this.revision) {
+    async restoreSessionResult(options: number | RestoreSessionOptions = {}) {
+        const { requestRevision = this.getRevision(), showError = true } = typeof options === "number" ? { requestRevision: options } : options;
+        if (requestRevision !== this.getRevision()) {
             return { success: this.session.interceptorId !== null };
         }
 
@@ -113,7 +108,7 @@ export default class AuthManager {
     /**
      * Closes the current authentication session
      */
-    async logout(): Promise<void> {
+    async logout() {
         try {
             await this.logoutSession(true);
         } catch (error) {
@@ -121,7 +116,10 @@ export default class AuthManager {
         }
     }
 
-    get revision(): number {
+    /**
+     * Returns the current session revision
+     */
+    getRevision(): number {
         return this.session.revision;
     }
 
@@ -156,7 +154,7 @@ export default class AuthManager {
     private async restoreCurrentSession(requestRevision: number): Promise<SessionRestoreResult> {
         const { apiClient, storage } = this.dependencies;
         const refreshToken = await storage.get<RefreshTokenRequest>(STORAGE_KEYS.REFRESH_TOKEN);
-        if (requestRevision !== this.revision) {
+        if (requestRevision !== this.getRevision()) {
             return { success: this.session.interceptorId !== null };
         }
 
@@ -183,7 +181,7 @@ export default class AuthManager {
         const generation = this.session.generation;
         const result = await request();
         if (generation !== this.session.generation) {
-            return { success: false, error: { ...AuthManager.INVALIDATED_SESSION } };
+            return { success: false, error: { ...TokenAuthManager.INVALIDATED_SESSION } };
         }
 
         if (result.success) {
@@ -198,7 +196,7 @@ export default class AuthManager {
                 return [storage.set(ACCESS_TOKEN, accessToken), storage.set<RefreshTokenRequest>(REFRESH_TOKEN, { refreshToken })];
             });
             if (generation !== this.session.generation) {
-                return { success: false, error: { ...AuthManager.INVALIDATED_SESSION } };
+                return { success: false, error: { ...TokenAuthManager.INVALIDATED_SESSION } };
             }
 
             if (this.session.interceptorId !== null) {
@@ -251,7 +249,7 @@ export default class AuthManager {
 
     private reportStorageError(error: unknown): ApiError {
         console.error("Authentication storage operation failed", { errorType: error instanceof Error ? error.name : typeof error });
-        return { ...AuthManager.STORAGE_ERROR };
+        return { ...TokenAuthManager.STORAGE_ERROR };
     }
 
     private clearSession(): void {

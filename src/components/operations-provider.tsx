@@ -6,9 +6,11 @@ import type { ApiError } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
 import type { ApiRequestOptions, OperationContextValue } from "../types/operation-context";
 import type { SocketNotification } from "../types/socket-session";
-import ApiClient from "../utils/api-utils";
-import AuthManager from "../utils/auth-utils";
-import LoadingManager from "../utils/loading-utils";
+import type ApiClient from "../utils/api/api-client";
+import AxiosApiClient from "../utils/api/impl/axios-api-client";
+import type AuthManager from "../utils/auth/auth-manager";
+import TokenAuthManager from "../utils/auth/impl/token-auth-manager";
+import LoadingManager from "../ui/loading-manager";
 import SecureStore from "../utils/storage/impl/secure-store";
 import UiUtils from "../utils/ui-utils";
 import ApiErrorDialog from "./api-error-dialog";
@@ -26,8 +28,8 @@ export default function OperationsProvider(props: PropsWithChildren) {
     const { isAuthenticated, isLoading, setIsAuthenticated, setLoadingState, setUser } = useAppContext();
     const [storage] = useState<SecureStore>(() => new SecureStore());
     const [httpClient] = useState<AxiosInstance>(() => create({ timeout: API_REQUEST_TIMEOUT_MS }));
-    const [apiClient] = useState<ApiClient>(() => new ApiClient(API_URL, storage, httpClient));
-    const [authUtils] = useState<AuthManager>(() => new AuthManager(setIsAuthenticated, setUser, apiClient, storage, httpClient));
+    const [apiClient] = useState<ApiClient>(() => new AxiosApiClient({ apiUrl: API_URL, storage, httpClient }));
+    const [authUtils] = useState<AuthManager>(() => new TokenAuthManager({ setIsAuthenticated, setUser, apiClient, storage, httpClient }));
     const [loadingUtils] = useState<LoadingManager>(() => new LoadingManager(setLoadingState));
     const [apiError, setApiError] = useState<ApiError | null>(null);
     const addSocketChangeListener = useCallback(
@@ -40,7 +42,7 @@ export default function OperationsProvider(props: PropsWithChildren) {
     ): Promise<ApiResponse<T>> {
         const { isBackground = false, showError = !isBackground, showValidationError = true } = typeof options === "boolean" ? { isBackground: options } : options;
         const executeRequest = async (): Promise<ApiResponse<T>> => {
-            const { revision } = authUtils;
+            const revision = authUtils.getRevision();
             let result = await request(apiClient);
             if (!result.success && result.error.code === "INVALID_TOKEN") {
                 const restored = await authUtils.restoreSessionResult({ requestRevision: revision, showError });

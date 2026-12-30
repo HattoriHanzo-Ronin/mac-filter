@@ -1,8 +1,8 @@
-import LoadingUtils from "../../src/utils/loading-utils";
+import LoadingManager from "../../src/ui/loading-manager";
 
-describe("LoadingUtils", () => {
+describe("LoadingManager", () => {
     const setIsLoading = jest.fn();
-    const loadingUtils = new LoadingUtils(setIsLoading);
+    const loadingUtils = new LoadingManager(setIsLoading);
 
     beforeEach(() => {
         jest.clearAllMocks();

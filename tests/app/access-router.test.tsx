@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import AccessRouter from "../../src/app/access-router";
-import type ApiClient from "../../src/utils/api-utils";
+import type ApiClient from "../../src/utils/api/api-client";
 
 type PanelClient = Pick<ApiClient, "createRouterCpanelSession" | "navigateRouterCpanelSession" | "closeRouterCpanelSession">;
 

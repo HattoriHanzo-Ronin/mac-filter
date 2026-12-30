@@ -113,8 +113,8 @@ flowchart TD
 | Screens and components | Render state, collect input and map validation errors to controls |
 | AppContext | Hold authenticated user, loading state and selected-device state |
 | OperationsProvider | Run API operations and manage authentication, loading, error dialogs and socket recovery |
-| AuthManager | Coordinate login, refresh, logout, token persistence and the authorization interceptor |
-| ApiClient | Encapsulate Axios, validate response bodies and normalize API and connection errors |
+| AuthManager / TokenAuthManager | Define and implement login, refresh, logout, token persistence and the authorization interceptor |
+| ApiClient / AxiosApiClient | Define API operations and implement Axios transport, response validation and error normalization |
 | Storage | Hide persistence details behind a small interface implemented with SecureStore |
 | LoadingManager | Track overlapping operations and reset loading state |
 | UiUtils | Present general feedback and visual transformations |
@@ -219,19 +219,24 @@ src/
 │   ├── app/
 │   ├── components/
 │   └── tab-nav-screens/
+├── ui/
+│   └── loading-manager.ts
 ├── types/
 └── utils/
     ├── storage/
     │   ├── impl/
     │   │   └── secure-store.ts
     │   └── storage.ts
-    ├── api-utils.ts
-    ├── auth-utils.ts
-    ├── loading-utils.ts
+    ├── api/
+    │   ├── api-client.ts
+    │   └── impl/axios-api-client.ts
+    ├── auth/
+    │   ├── auth-manager.ts
+    │   └── impl/token-auth-manager.ts
     └── ui-utils.ts
 ```
 
-Route screens live under `src/app` and can own their state, effects and screen-specific components. Shared components live under `src/components`. Static styles are organized by application area under `src/styles`. See [the project conventions](ai-context.md) for declaration order and review practices.
+Route screens live under `src/app` and can own their state, effects and screen-specific components. Shared components live under `src/components`. API and authentication interfaces live alongside their `impl` folders under `src/utils`, with dependency contracts under `src/types/api` and `src/types/auth`. `LoadingManager` lives under `src/ui`. Static styles are organized by application area under `src/styles`. See [the project conventions](ai-context.md) for declaration order and review practices.
 
 ## Key Decisions
 

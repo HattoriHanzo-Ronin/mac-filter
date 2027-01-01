@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { type GestureResponderEvent, ImageBackground, View } from "react-native";
+import { ImageBackground, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../components/custom-button";
 import FormField from "../components/form-field";
@@ -121,7 +121,7 @@ export default function Index() {
                         disabled={isSubmitting}
                         label="Entrar"
                         loading={isSubmitting}
-                        onPress={(event?: GestureResponderEvent) => void handleSubmit(submitLogin)(event)}
+                        onPress={() => void handleSubmit(submitLogin)()}
                     />
                     {canRetrySession && (
                         <CustomButton

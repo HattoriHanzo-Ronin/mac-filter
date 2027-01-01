@@ -7,7 +7,7 @@ import {
     DEVICE_FORM_STYLES
 } from "@/src/styles/components/style";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { type GestureResponderEvent, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useTheme } from "./theme-provider";
 import { useEffect, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -344,7 +344,7 @@ export default function DeviceForm(props: DeviceFormProps) {
                 disabled={isSubmitting}
                 label={device ? "Guardar cambios" : "Guardar dispositivo"}
                 loading={isSubmitting}
-                onPress={(event?: GestureResponderEvent) => void handleSubmit(submitForm)(event)}
+                onPress={() => void handleSubmit(submitForm)()}
             />
         </ScrollView>
     );

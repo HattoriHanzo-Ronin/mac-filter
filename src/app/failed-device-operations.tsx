@@ -167,7 +167,7 @@ export default function FailedDeviceOperations() {
                             />
                         );
                     }}
-                    ListEmptyComponent={isLoading ? null : (
+                    ListEmptyComponent={isLoading ? undefined : (
                         <View style={empty}>
                             <Text style={[emptyText, text]}>
                                 {loadFailed ? "No se pudieron cargar las operaciones." : "No hay operaciones fallidas."}
@@ -181,7 +181,7 @@ export default function FailedDeviceOperations() {
                             <Text style={text}>Página {page.page}</Text>
                             <CustomButton disabled={isLoading || isResolving || !page.hasMore} label="Siguiente" onPress={() => void loadPage(page.page + 1)} style={button} />
                         </View>
-                    ) : null}
+                    ) : undefined}
                 />
                 {pendingResolution && (
                     <Dialog visible onCancel={() => setPendingResolution(null)} onAccept={() => void confirmResolution()}>

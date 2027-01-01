@@ -1,9 +1,6 @@
-import { withLayoutContext } from "expo-router";
-import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
+import { TopTabs } from "expo-router/js-top-tabs";
 import { useTheme } from "@/src/components/theme-provider";
 import { TAB_LAYOUT_STYLES } from "@/src/styles/tab-nav-screens/style";
-
-const Tab = withLayoutContext(createMaterialTopTabNavigator().Navigator);
 
 export default function Layout() {
     const { mode } = useTheme();
@@ -15,8 +12,7 @@ export default function Layout() {
     ];
 
     return (
-        <Tab
-            initialRouteName="index"
+        <TopTabs
             screenOptions={{
                 tabBarActiveTintColor: theme.activeLabel.color,
                 tabBarInactiveTintColor: theme.inactiveLabel.color,
@@ -26,9 +22,9 @@ export default function Layout() {
         >
             {tabs.map(({ name, path }) => {
                 return (
-                    <Tab.Screen key={path} name={path} options={{ title: name }} />
+                    <TopTabs.Screen key={path} name={path} options={{ title: name }} />
                 );
             })}
-        </Tab>
+        </TopTabs>
     );
 }

@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from "axios";
 import AxiosApiClient from "../../../../src/utils/api/impl/axios-api-client";
-import type { Storage } from "../../../../src/utils/storage/storage";
+import type Storage from "../../../../src/utils/storage/storage";
 import type { FailedDeviceOperationsPage } from "../../../../src/types/failed-device-operations";
 import type { SocketSession } from "../../../../src/types/socket-session";
 import { LoginResponse } from "../../../../src/types/auth";

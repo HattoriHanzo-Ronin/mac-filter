@@ -28,23 +28,11 @@ export default class TokenAuthManager implements AuthManager {
         TokenAuthManager.AUTH_SESSIONS.set(requestInterceptor, this.session);
     }
 
-    /**
-     * Authenticates a user with credentials
-     *
-     * @param credentials Login credentials
-     * @returns Validation error details or nothing
-     */
     async login(credentials: LoginRequest) {
         const result = await this.loginResult(credentials);
         return result.success ? undefined : result.details;
     }
 
-    /**
-     * Authenticates a user and reports the outcome of the login attempt
-     *
-     * @param credentials Login credentials
-     * @returns Login outcome
-     */
     async loginResult(credentials: LoginRequest) {
         try {
             if (this.restoreSessionRequest) {
@@ -65,23 +53,11 @@ export default class TokenAuthManager implements AuthManager {
         }
     }
 
-    /**
-     * Restores the current authentication session
-     *
-     * @returns Whether the session was restored
-     */
     async restoreSession() {
         const { success } = await this.restoreSessionResult();
         return success;
     }
 
-    /**
-     * Restores the session and preserves a refresh error
-     *
-     * @param options.requestRevision Session revision used by the failed request
-     * @param options.showError Whether to display a refresh failure
-     * @returns Session restoration result
-     */
     async restoreSessionResult(options: number | RestoreSessionOptions = {}) {
         const { requestRevision = this.getRevision(), showError = true } = typeof options === "number" ? { requestRevision: options } : options;
         if (requestRevision !== this.getRevision()) {
@@ -104,9 +80,6 @@ export default class TokenAuthManager implements AuthManager {
         return result;
     }
 
-    /**
-     * Closes the current authentication session
-     */
     async logout() {
         try {
             await this.logoutSession(true);
@@ -115,10 +88,7 @@ export default class TokenAuthManager implements AuthManager {
         }
     }
 
-    /**
-     * Returns the current session revision
-     */
-    getRevision(): number {
+    getRevision() {
         return this.session.revision;
     }
 
@@ -166,13 +136,6 @@ export default class TokenAuthManager implements AuthManager {
         return result.success ? { success: true } : result;
     }
 
-    /**
-     * Authenticates using an API request
-     *
-     * @param request Authentication request
-     * @param showError Whether to display an authentication failure
-     * @returns Authentication response
-     */
     private async authenticate(
         request: () => Promise<ApiResponse<LoginResponse>>,
         showError = true

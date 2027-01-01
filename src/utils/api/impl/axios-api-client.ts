@@ -57,7 +57,6 @@ export default class AxiosApiClient implements ApiClient {
         this.dependencies = { ...dependencies, apiUrl: dependencies.apiUrl.replace(/\/+$/, "") };
     }
 
-    /** Creates or renews the socket session */
     async refreshSocketSession() {
         this.isSocketSessionSuspended = false;
         if (this.socketSessionRequest) {
@@ -73,14 +72,12 @@ export default class AxiosApiClient implements ApiClient {
         return request;
     }
 
-    /** Suspends the socket session */
     suspendSocketSession() {
         this.isSocketSessionSuspended = true;
         this.socketGeneration++;
         this.closeSocket();
     }
 
-    /** Closes the current socket session */
     async closeSocketSession() {
         const { socketSession } = this;
         this.clearSocketSession();
@@ -94,7 +91,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /** Clears the local socket state */
     clearSocketSession() {
         this.suspendSocketSession();
         this.socketSessionGeneration++;
@@ -103,24 +99,16 @@ export default class AxiosApiClient implements ApiClient {
         this.clearVersions();
     }
 
-    /** Adds a socket change listener */
     addSocketChangeListener(listener: (notification: SocketNotification) => void) {
         this.socketChangeListeners.add(listener);
         return () => this.socketChangeListeners.delete(listener);
     }
 
-    /** Adds a socket reconnection listener */
     addSocketReconnectListener(listener: () => void) {
         this.socketReconnectListeners.add(listener);
         return () => this.socketReconnectListeners.delete(listener);
     }
 
-    /**
-     * Returns the login result
-     *
-     * @param request Login credentials
-     * @returns Login response
-     */
     async login(request: LoginRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
@@ -131,12 +119,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns refreshed authentication tokens
-     *
-     * @param request Refresh token
-     * @returns Refresh token response
-     */
     async refreshToken(request: RefreshTokenRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
@@ -147,11 +129,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Closes the current session
-     *
-     * @param request Logout token
-     */
     async logout(request: LogoutRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl("auth"), { data: request });
@@ -159,12 +136,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Updates the current username
-     *
-     * @param request Username data
-     * @returns Updated username
-     */
     async updateUsername(request: UpdateUsernameRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), request);
@@ -173,11 +144,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Updates the current password
-     *
-     * @param request Password data
-     */
     async updatePassword(request: UpdatePasswordRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.patch<unknown>(this.buildUrl("users/password"), request);
@@ -185,11 +151,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns all devices
-     *
-     * @returns Devices
-     */
     async getDevices() {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetDevicesResponse>(this.buildUrl("devices"));
@@ -199,16 +160,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns a page of device operations with unresolved failures
-     *
-     * @param query.page Page number
-     * @param query.pageSize Number of operations per page
-     * @param query.deviceId Device identifier filter
-     * @param query.routerId Router identifier filter
-     * @param query.type Operation type filter
-     * @returns Failed device operations page
-     */
     async getFailedDeviceOperations(query: FailedDeviceOperationQuery) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<FailedDeviceOperationsPage>(
@@ -223,12 +174,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Confirms that a failed device action was resolved manually
-     *
-     * @param params.operationId Failed operation identifier
-     * @param params.itemId Failed action identifier
-     */
     async resolveFailedDeviceOperationItem(params: FailedDeviceOperationResolution) {
         const { operationId, itemId } = params;
         return this.executeRequest(async () => {
@@ -238,12 +183,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns allowed devices for a router
-     *
-     * @param id Router identifier
-     * @returns Allowed devices
-     */
     async getAllowedDevices(id: string) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetAllowedDevicesResponse>(this.buildUrl(`devices/allowed/${id}`));
@@ -254,12 +193,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns not allowed devices for a router
-     *
-     * @param id Router identifier
-     * @returns Not allowed devices
-     */
     async getNotAllowedDevices(id: string) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<GetNotAllowedDevicesResponse>(this.buildUrl(`devices/notallowed/${id}`));
@@ -270,12 +203,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Creates a device
-     *
-     * @param request Device data
-     * @returns Created device
-     */
     async createDevice(request: CreateDeviceRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<CreateDeviceResponse>(this.buildUrl("devices"), request);
@@ -285,12 +212,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Updates a device
-     *
-     * @param request Device data
-     * @returns Updated device
-     */
     async updateDevice(request: UpdateDeviceRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateDeviceResponse>(this.buildUrl("devices"), request);
@@ -300,12 +221,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Deletes a device
-     *
-     * @param id Device identifier
-     * @returns Deleted device identifier
-     */
     async deleteDevice(id: string) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<DeleteDeviceResponse>(this.buildUrl(`devices/${id}`));
@@ -315,13 +230,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Creates a router control panel session
-     *
-     * @param routerId Router identifier
-     * @param theme Application theme
-     * @returns Router control panel session
-     */
     async createRouterCpanelSession(routerId: string, theme: RouterCpanelTheme) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<RouterCpanelSession>(this.buildUrl(`devices/${routerId}/cpanel`), {
@@ -334,12 +242,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Navigates within a router control panel session
-     *
-     * @param sessionId Router control panel session identifier
-     * @param action Navigation action
-     */
     async navigateRouterCpanelSession(
         sessionId: string,
         action: RouterCpanelNavigationAction
@@ -350,11 +252,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Closes a router control panel session
-     *
-     * @param sessionId Router control panel session identifier
-     */
     async closeRouterCpanelSession(sessionId: string) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.delete<unknown>(this.buildUrl(`devices/cpanel/${sessionId}`));
@@ -362,12 +259,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Creates a whitelist entry
-     *
-     * @param request Whitelist data
-     * @returns Created whitelist entry
-     */
     async createWhitelist(request: CreateWhitelistRequest) {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
@@ -379,12 +270,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Deletes a whitelist entry
-     *
-     * @param request Whitelist data
-     * @returns Deleted whitelist entry
-     */
     async deleteWhitelist(request: DeleteWhitelistRequest) {
         return this.executeRequest(async () => {
             const { routerId, ...data } = request;
@@ -398,17 +283,11 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns the loaded device version
-     */
-    getDevicesVersion(): string {
+    getDevicesVersion() {
         return this.devicesVersion;
     }
 
-    /**
-     * Returns the loaded whitelist version
-     */
-    getWhitelistVersion(): string {
+    getWhitelistVersion() {
         return this.whitelistVersion;
     }
 
@@ -416,12 +295,6 @@ export default class AxiosApiClient implements ApiClient {
         return `${this.dependencies.apiUrl}/${entity}`;
     }
 
-    /**
-     * Returns a normalized API response
-     *
-     * @param callback API request
-     * @returns Normalized API response
-     */
     private async executeRequest<T>(callback: () => Promise<T>): Promise<ApiResponse<T>> {
         try {
             return { success: true, data: await callback() };

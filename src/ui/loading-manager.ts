@@ -16,8 +16,8 @@ export default class LoadingManager {
     /**
      * Runs an asynchronous operation while managing the loading state
      *
-     * @param callback Asynchronous operation
-     * @returns Operation result
+     * @param {() => Promise<T>} callback Asynchronous operation
+     * @returns {Promise<T>} Operation result
      */
     async run<T>(callback: () => Promise<T>): Promise<T> {
         try {

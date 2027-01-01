@@ -39,9 +39,9 @@ export default class UiUtils {
     /**
      * Returns a device display name
      *
-     * @param name Device name
-     * @param model Device model
-     * @returns Device display name
+     * @param {string} name Device name
+     * @param {string} model Device model
+     * @returns {string} Device display name
      */
     static getDeviceDisplayName(name: string, model: string): string {
         return `${name} ${model !== "" ? `( ${model} )` : ""}`;
@@ -50,8 +50,8 @@ export default class UiUtils {
     /**
      * Returns a value with its first character in uppercase
      *
-     * @param value Value to transform
-     * @returns Transformed value
+     * @param {string} value Value to transform
+     * @returns {string} Transformed value
      */
     static firstToUpper(value: string): string {
         return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
@@ -60,8 +60,8 @@ export default class UiUtils {
     /**
      * Returns a device label
      *
-     * @param key Device label key
-     * @returns Device label
+     * @param {DeviceLabelKey} key Device label key
+     * @returns {string} Device label
      */
     static getDeviceLabel(key: DeviceLabelKey): string {
         return UiUtils.DEVICE_LABELS[key];
@@ -70,8 +70,8 @@ export default class UiUtils {
     /**
      * Returns the translated label for a device type
      *
-     * @param type Device type
-     * @returns Device type label
+     * @param {Device["type"]} type Device type
+     * @returns {string} Device type label
      */
     static getDeviceTypeLabel(type: Device["type"]): string {
         return UiUtils.DEVICE_TYPE_LABELS[type];
@@ -80,9 +80,9 @@ export default class UiUtils {
     /**
      * Returns a Wi-Fi QR payload
      *
-     * @param ssid Wi-Fi network name
-     * @param password Wi-Fi password
-     * @returns Wi-Fi QR payload
+     * @param {string} ssid Wi-Fi network name
+     * @param {string} password Wi-Fi password
+     * @returns {string} Wi-Fi QR payload
      */
     static getWifiQrPayload(ssid: string, password: string): string {
         if (password === "") {
@@ -95,8 +95,8 @@ export default class UiUtils {
     /**
      * Displays a message
      *
-     * @param message Message
-     * @param duration Display duration
+     * @param {string} message Message
+     * @param {MessageDuration} duration Display duration
      */
     static showMessage(message: string, duration: MessageDuration = "LONG"): void {
         ToastAndroid.show(message, duration === "LONG" ? ToastAndroid.LONG : ToastAndroid.SHORT);
@@ -105,8 +105,8 @@ export default class UiUtils {
     /**
      * Registers the callback that displays API errors
      *
-     * @param listener Error callback
-     * @returns Function that removes the callback
+     * @param {(error: ApiError) => void} listener Error callback
+     * @returns {() => void} Function that removes the callback
      */
     static addApiErrorListener(listener: (error: ApiError) => void): () => void {
         UiUtils.API_ERROR_LISTENER = listener;
@@ -120,7 +120,7 @@ export default class UiUtils {
     /**
      * Displays an API error while the app is active
      *
-     * @param error API error
+     * @param {ApiError} error API error
      */
     static showApiError(error: ApiError): void {
         const { code, message, details } = error;
@@ -132,8 +132,8 @@ export default class UiUtils {
     /**
      * Formats the full API message and its details
      *
-     * @param error API error
-     * @returns Message and details on separate lines
+     * @param {ApiError} error API error
+     * @returns {string} Message and details on separate lines
      */
     static formatApiError({ message, details = [] }: ApiError): string {
         const lines = [message, ...details.map(({ message }) => message)];
@@ -143,8 +143,8 @@ export default class UiUtils {
     /**
      * Maps API validation details to the corresponding form fields
      *
-     * @param details API validation details
-     * @returns Validation messages keyed by form field
+     * @param {ApiValidationErrorDetail[]} details API validation details
+     * @returns {ValidationErrors<T>} Validation messages keyed by form field
      */
     static mapValidationErrors<T extends object>(details: ApiValidationErrorDetail[]): ValidationErrors<T> {
         const validationErrors = new Map<string, string[]>();
@@ -157,7 +157,12 @@ export default class UiUtils {
         return Object.fromEntries(validationErrors) as ValidationErrors<T>;
     }
 
-    /** Clears the validation errors for a form field in state. */
+    /**
+     * Clears the validation errors for a form field in state
+     *
+     * @param {Dispatch<SetStateAction<ValidationErrors<T>>>} setValidationErrors Form validation state setter
+     * @param {keyof T} field Form field
+     */
     static clearValidationError<T extends object>(
         setValidationErrors: Dispatch<SetStateAction<ValidationErrors<T>>>,
         field: keyof T
@@ -168,9 +173,9 @@ export default class UiUtils {
     /**
      * Removes the validation errors for a form field
      *
-     * @param validationErrors Form validation errors
-     * @param field Form field
-     * @returns Validation errors without the specified field
+     * @param {ValidationErrors<T>} validationErrors Form validation errors
+     * @param {keyof T} field Form field
+     * @returns {ValidationErrors<T>} Validation errors without the specified field
      */
     static removeValidationError<T extends object>(
         validationErrors: ValidationErrors<T>,
@@ -184,8 +189,8 @@ export default class UiUtils {
     /**
      * Maps a device to labeled display properties
      *
-     * @param device Device
-     * @returns Device display properties
+     * @param {Device} device Device
+     * @returns {DeviceDisplayProperty[]} Device display properties
      */
     static mapDeviceProperties(device: Device): DeviceDisplayProperty[] {
         const { name, type, model, connections, ip, ssid, wifi_pass } = device;

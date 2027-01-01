@@ -236,7 +236,7 @@ src/
     └── ui-utils.ts
 ```
 
-Route screens live under `src/app` and can own their state, effects and screen-specific components. Shared components live under `src/components`. API and authentication interfaces live alongside their `impl` folders under `src/utils`, with dependency contracts under `src/types/api` and `src/types/auth`. `LoadingManager` lives under `src/ui`. Static styles are organized by application area under `src/styles`. See [the project conventions](ai-context.md) for declaration order and review practices.
+Route screens live under `src/app` and can own their state, effects and screen-specific components. Shared components live under `src/components`. API and authentication interfaces live alongside their `impl` folders under `src/utils`, with dependency contracts under `src/types/api` and `src/types/auth`. `LoadingManager` lives under `src/ui`. Behavior interfaces document public methods, while their concrete implementations retain class-level documentation. State and dependency types live under `src/types`. Static styles are organized by application area under `src/styles`. See [the project conventions](ai-context.md) for declaration order and review practices.
 
 ## Key Decisions
 

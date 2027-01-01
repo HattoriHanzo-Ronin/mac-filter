@@ -10,32 +10,33 @@ export default interface AuthManager {
     /**
      * Authenticates a user with credentials
      *
-     * @param credentials Login credentials
-     * @returns Validation error details or nothing
+     * @param {LoginRequest} credentials Login credentials
+     * @returns {Promise<ApiValidationErrorDetail[] | undefined>} Validation error details or nothing
      */
     login(credentials: LoginRequest): Promise<ApiValidationErrorDetail[] | undefined>;
 
     /**
      * Authenticates a user and reports the outcome of the login attempt
      *
-     * @param credentials Login credentials
-     * @returns Login outcome
+     * @param {LoginRequest} credentials Login credentials
+     * @returns {Promise<LoginResult>} Login outcome
      */
     loginResult(credentials: LoginRequest): Promise<LoginResult>;
 
     /**
      * Restores the current authentication session
      *
-     * @returns Whether the session was restored
+     * @returns {Promise<boolean>} Whether the session was restored
      */
     restoreSession(): Promise<boolean>;
 
     /**
      * Restores the session and preserves a refresh error
      *
-     * @param options.requestRevision Session revision used by the failed request
-     * @param options.showError Whether to display a refresh failure
-     * @returns Session restoration result
+     * @param {number | RestoreSessionOptions} options Session revision when passed as a number, or session restoration options
+     * @param {number | undefined} options.requestRevision Session revision used by the failed request
+     * @param {boolean | undefined} options.showError Whether to display a refresh failure
+     * @returns {Promise<SessionRestoreResult>} Session restoration result
      */
     restoreSessionResult(options?: number | RestoreSessionOptions): Promise<SessionRestoreResult>;
 
@@ -46,6 +47,8 @@ export default interface AuthManager {
 
     /**
      * Returns the current session revision
+     *
+     * @returns {number} Current session revision
      */
     getRevision(): number;
 }

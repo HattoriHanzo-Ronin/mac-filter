@@ -161,6 +161,8 @@ Login and token refresh requests have a ten-second timeout. Router automation re
 
 ## Tech Stack
 
+The application uses Expo SDK 58, React 19.3.0 and React Native 0.88.2. Native package versions follow the Expo SDK compatibility matrix. Android builds compile and target API 37, configured through `expo-build-properties` in `app.json`.
+
 - React Native and Expo
 - Expo Router and React Navigation
 - TypeScript
@@ -174,8 +176,8 @@ Login and token refresh requests have a ten-second timeout. Router automation re
 
 ### Prerequisites
 
-- Node.js
-- pnpm
+- Node.js 22.13+ or 24.3+ within their respective LTS release lines
+- pnpm 12.31.0, as pinned in `package.json`
 - An Android/iOS device or emulator supported by Expo
 - A running compatible backend API
 
@@ -195,6 +197,10 @@ EXPO_PUBLIC_API_URL=http://<api-host>:<port>
 ```
 
 The API must be reachable from the device running the application. Avoid committing real local addresses, credentials or tokens.
+
+After upgrading Expo SDK, regenerate generated native projects with `pnpm exec expo prebuild --no-install` before building with Gradle or Xcode. SDK 58's Android project uses Gradle 9.4.1 and the AGP 9 compatibility settings supplied by the template. Preserve local native customizations when regenerating these projects.
+
+On Android 17, React Native debug builds declare local-network access and Expo requests it for the Metro development server. Release builds do not declare this permission.
 
 ## Project Structure
 

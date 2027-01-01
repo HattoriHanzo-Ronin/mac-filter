@@ -2,7 +2,9 @@ import type { Dispatch, SetStateAction } from "react";
 import type { AuthUser } from "./auth";
 import type { Device } from "./devices";
 
-/** Shared application state and operations */
+/**
+ * Shared application state and operations
+ */
 export default interface AppContextValue {
     readonly isAuthenticated: boolean;
     readonly setIsAuthenticated: Dispatch<SetStateAction<boolean>>;

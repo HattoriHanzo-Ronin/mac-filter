@@ -13,8 +13,6 @@ export type ExecuteApiRequest = <T>(
 
 /**
  * Shared authentication, loading and API operations
- *
- * @author HattoriHanzo-Ronin
  */
 export interface OperationContextValue {
     readonly addSocketChangeListener: (listener: (notification: SocketNotification) => void) => () => void;

@@ -1,6 +1,8 @@
-import type { AppContextValue } from "../app-context";
+import type AppContextValue from "../app-context";
 import type ApiClient from "../../utils/api/api-client";
 import type KeyValueStorage from "../../utils/storage/storage";
+
+export type AuthSessionState = { interceptorId: number | null; generation: number; revision: number; tokenUpdates: Promise<void> };
 
 /**
  * Dependencies supplied to a token authentication manager

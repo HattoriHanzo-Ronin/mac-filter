@@ -4,5 +4,3 @@ export default interface Storage {
     set<T>(key: string, payload: T): Promise<void>;
     delete(key: string): Promise<void>;
 }
-
-export type { Storage };

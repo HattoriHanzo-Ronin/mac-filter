@@ -2,12 +2,11 @@ import type { ApiResponse } from "../../../types/api-response";
 import type { LoginRequest, LoginResponse, RefreshTokenRequest, RestoreSessionOptions, SessionRestoreResult } from "../../../types/auth";
 import type { AxiosInstance } from "axios";
 import type AuthManagerDependencies from "../../../types/auth/auth-manager";
+import type { AuthSessionState } from "../../../types/auth/auth-manager";
 import type AuthManager from "../auth-manager";
 import UiUtils from "../../ui-utils";
 import type { ApiError } from "../../../types/api-error";
 import STORAGE_KEYS from "../../../constants/storage";
-
-type AuthSessionState = { interceptorId: number | null; generation: number; revision: number; tokenUpdates: Promise<void> };
 
 /**
  * Authentication manager

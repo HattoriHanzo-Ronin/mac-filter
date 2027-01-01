@@ -1,5 +1,5 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useState } from "react";
-import type { AppContextValue } from "../types/app-context";
+import type AppContextValue from "../types/app-context";
 import type { AuthUser } from "../types/auth";
 import type { Device } from "../types/devices";
 

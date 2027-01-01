@@ -1,4 +1,4 @@
-import type { AppContextValue } from "../types/app-context";
+import type AppContextValue from "../types/app-context";
 
 /**
  * Loading state manager

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { ImageBackground, View } from "react-native";
+import { Image, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CustomButton from "../components/custom-button";
 import FormField from "../components/form-field";
@@ -70,15 +70,17 @@ export default function Index() {
         return <Redirect href="/tab-nav-screens" />;
     }
 
-    const { background, safeArea, form, inputContainer, input } = LOGIN;
+    const { background, backgroundImage, safeArea, form, inputContainer, input } = LOGIN;
 
     return (
-        <ImageBackground
-            imageStyle={theme.backgroundImage}
-            resizeMode="cover"
-            source={require("@/assets/images/background.jpg")}
-            style={[background, theme.background]}
-        >
+        <View style={[background, theme.background]}>
+            <Image
+                accessible={false}
+                pointerEvents="none"
+                resizeMode="cover"
+                source={require("@/assets/images/background.jpg")}
+                style={[backgroundImage, theme.backgroundImage]}
+            />
             <SafeAreaView style={safeArea}>
                 <View style={form}>
                     <FormField label="Usuario" labelStyle={theme.label} errors={validationErrors.username}>
@@ -136,6 +138,6 @@ export default function Index() {
                     )}
                 </View>
             </SafeAreaView>
-        </ImageBackground>
+        </View>
     );
 }

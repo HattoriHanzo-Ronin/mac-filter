@@ -65,7 +65,7 @@ function createTabLayoutStyles(theme: ThemeColors, mode: ThemeMode) {
 function createDeviceListStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
-        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
+        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.84)" : "rgba(251, 249, 255, 0.82)" },
         parentDevProp: { flexDirection: "column", ...(isDark ? {} : { alignItems: "flex-start" as const }) },
         labelProp: { color: isDark ? theme.textMuted : theme.text },
         valueProp: { color: theme.text },

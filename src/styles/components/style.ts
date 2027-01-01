@@ -2,7 +2,8 @@ import { StyleSheet } from "react-native";
 import { COMMONS, DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "@/src/styles/style";
 
 const SCREEN_BACKGROUND = StyleSheet.create({
-    container: { flex: 1 }
+    container: { flex: 1 },
+    image: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" }
 });
 
 const SCREEN_BACKGROUND_STYLES = {
@@ -137,14 +138,14 @@ const CUSTOM_BUTTON = StyleSheet.create({
 function createScreenBackgroundStyles(theme: ThemeColors, mode: ThemeMode) {
     return StyleSheet.create({
         container: { backgroundColor: theme.background },
-        image: { opacity: mode === "dark" ? 0.16 : 0.1 }
+        image: { opacity: mode === "dark" ? 0.22 : 0.14 }
     });
 }
 
 function createDeviceFormStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
-        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
+        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.84)" : "rgba(251, 249, 255, 0.82)" },
         label: { color: isDark ? theme.textMuted : theme.text },
         passwordTextInput: { color: isDark ? theme.text : "#27205f" },
         input: { color: isDark ? theme.text : "#27205f", borderColor: isDark ? "#293036" : theme.border, backgroundColor: theme.surfaceMuted },

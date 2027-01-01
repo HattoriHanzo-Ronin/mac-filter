@@ -12,6 +12,7 @@ const ROOT_LAYOUT_STYLES = {
 };
 
 const LOGIN = StyleSheet.create({
+    backgroundImage: { ...StyleSheet.absoluteFill, width: "100%", height: "100%" },
     background: {
         flex: 1
     },
@@ -246,7 +247,7 @@ function createUserMenuStyles(theme: ThemeColors, mode: ThemeMode) {
 function createMacFilterStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
-        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
+        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.84)" : "rgba(251, 249, 255, 0.82)" },
         segmentedControl: { borderColor: isDark ? "#293036" : theme.border, backgroundColor: isDark ? theme.surfaceMuted : "rgba(255, 255, 255, 0.84)" },
         activeSegment: { backgroundColor: isDark ? theme.accent : "#5145c7" },
         segmentText: { color: isDark ? "#c1c6ca" : theme.text },
@@ -262,7 +263,7 @@ function createMacFilterStyles(theme: ThemeColors, mode: ThemeMode) {
 function createAccessRouterStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
     return StyleSheet.create({
-        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.9)" : "rgba(251, 249, 255, 0.88)" },
+        screen: { backgroundColor: isDark ? "rgba(7, 9, 10, 0.84)" : "rgba(251, 249, 255, 0.82)" },
         webViewContainer: { borderColor: isDark ? "#293036" : theme.border, backgroundColor: isDark ? "#111416" : "white" }
     });
 }

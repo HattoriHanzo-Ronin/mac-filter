@@ -157,7 +157,7 @@ While the application is active, `OperationsProvider` renews the socket session 
 
 ### Connection failures
 
-API requests in the app have a ten-second timeout. Connection errors and malformed responses are reported through the normalized API contract. General errors can be read in a scrollable dialog, and form validation can be shown below the corresponding fields. If a list request fails because the API is unreachable or returns malformed data, the list clears stale data and can be reloaded with pull-to-refresh. The router panel offers a retry that creates a new administration session when opening or navigating the panel fails.
+Login and token refresh requests have a ten-second timeout. Router automation requests wait for their result as the work can involve multiple routers. Connection errors and malformed responses are reported through the normalized API contract. General errors can be read in a scrollable dialog, and form validation can be shown below the corresponding fields. If a list request fails because the API is unreachable or returns malformed data, the list clears stale data and can be reloaded with pull-to-refresh. The router panel offers a retry that creates a new administration session when opening or navigating the panel fails.
 
 ## Tech Stack
 

@@ -1,7 +1,7 @@
 import { create, type AxiosInstance } from "axios";
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useState } from "react";
 import { AppState } from "react-native";
-import API_URL, { API_REQUEST_TIMEOUT_MS } from "../constants/config";
+import API_URL from "../constants/config";
 import type { ApiError } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
 import type { ApiRequestOptions, OperationContextValue } from "../types/operation-context";
@@ -27,7 +27,7 @@ export function useOperationContext(): OperationContextValue {
 export default function OperationsProvider(props: PropsWithChildren) {
     const { isAuthenticated, isLoading, setIsAuthenticated, setLoadingState, setUser } = useAppContext();
     const [storage] = useState<SecureStore>(() => new SecureStore());
-    const [httpClient] = useState<AxiosInstance>(() => create({ timeout: API_REQUEST_TIMEOUT_MS }));
+    const [httpClient] = useState<AxiosInstance>(() => create());
     const [apiClient] = useState<ApiClient>(() => new AxiosApiClient({ apiUrl: API_URL, storage, httpClient }));
     const [authUtils] = useState<AuthManager>(() => new TokenAuthManager({ setIsAuthenticated, setUser, apiClient, storage, httpClient }));
     const [loadingUtils] = useState<LoadingManager>(() => new LoadingManager(setLoadingState));
